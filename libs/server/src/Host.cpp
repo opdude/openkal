@@ -16511,9 +16511,13 @@ namespace openkal::server {
                             if (needs_indoor_geometry(c.tele_map)) {
                                 const auto* floor = indoor_floor(c.tele_map, c.tele_x, c.tele_y);
                                 float height = 0;
+                                // NPC gates only store map, x and y, so they arrive with z 0.
+                                const auto target = pose(c.tele_x, c.tele_y, c.tele_z);
                                 if (floor == nullptr ||
-                                    !terrain::IndoorCollision::resolve_standing(
-                                        *floor, pose(c.tele_x, c.tele_y, c.tele_z), height)) {
+                                    (!terrain::IndoorCollision::resolve_standing(
+                                         *floor, target, height) &&
+                                     (c.tele_z != 0 || !terrain::IndoorCollision::lowest_standing(
+                                                           *floor, target.x, target.z, height)))) {
                                     // Return the client to the unchanged authoritative map and
                                     // pose.
                                     begin_session_teleport(c, c.map, c.px, c.py, c.pz, true);

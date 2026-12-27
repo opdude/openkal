@@ -128,6 +128,18 @@ namespace openkal::terrain {
         return headroom(floor, p);
     }
 
+    bool
+    IndoorCollision::lowest_standing(const FloorField& floor, float x, float z, float& height) {
+        constexpr float kLowest = -1000.0f;
+        constexpr float kHighest = 10000.0f;
+        for (float y = kLowest; y < kHighest; y += FloorField::kStepHeight) {
+            if (resolve_standing(floor, {x, y, z}, height)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool IndoorCollision::standing(const FloorField& floor, engine::Vec3 p) {
         float height = 0;
         return resolve_standing(floor, p, height) && std::fabs(p.y - height) <= kHeightTolerance;

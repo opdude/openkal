@@ -38,6 +38,16 @@ namespace openkal::terrain {
         [[nodiscard]] static bool
         resolve_standing(const FloorField& floor, engine::Vec3 position, float& height);
 
+        /** Finds the lowest standing surface at a point whose height is unknown.
+         * @param floor Collision geometry.
+         * @param x Horizontal X.
+         * @param z Horizontal Z.
+         * @param height Receives the supporting surface height.
+         * @return True when any floor with headroom exists there.
+         */
+        [[nodiscard]] static bool
+        lowest_standing(const FloorField& floor, float x, float z, float& height);
+
         /** Tests a grounded position against floor and headroom.
          * @param floor Collision geometry.
          * @param position Feet position (Y is vertical).

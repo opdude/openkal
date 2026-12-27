@@ -4918,7 +4918,10 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
                 log::warn("indoor .map missing for " + info->mapname() + " under " + indoor_root);
                 return;
             }
-            if (indoor_view.path() == map_file) {
+            // Several maps can share one layout, so the same file may sit in another cell block.
+            if (indoor_view.path() == map_file &&
+                coords::even_cell(indoor_view.cell_x()) == coords::even_cell(cell_x) &&
+                coords::even_cell(indoor_view.cell_y()) == coords::even_cell(cell_y)) {
                 return;
             }
             if (!indoor_view.load(*engine,
