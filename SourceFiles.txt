@@ -254,6 +254,7 @@ client/include/openkal/client/ClientUiResources.h
 client/include/openkal/client/CombatFloatText.h
 client/include/openkal/client/CombatFx.h
 client/include/openkal/client/ConsumableCraftingWindow.h
+client/include/openkal/client/ContentWatcher.h
 client/include/openkal/client/DebugOverlay.h
 client/include/openkal/client/DialogCatalog.h
 client/include/openkal/client/DragonHud.h
@@ -372,6 +373,7 @@ client/src/misc/BootShellCharacter.cpp
 client/src/misc/CharacterCreationDraft.cpp
 client/src/misc/ClientServerConfig.cpp
 client/src/misc/ClientTlsConfig.cpp
+client/src/misc/ContentWatcher.cpp
 client/src/misc/DialogCatalog.cpp
 client/src/misc/ItemDb.cpp
 client/src/misc/JobTitles.cpp

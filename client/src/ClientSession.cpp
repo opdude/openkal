@@ -18,6 +18,7 @@
 #include "openkal/client/BlacksmithWindow.h"
 #include "openkal/client/BofFx.h"
 #include "openkal/client/BootShell.h"
+#include "openkal/client/ContentWatcher.h"
 #include "openkal/client/BuffSlotBar.h"
 #include "openkal/client/CharacterInfoWindow.h"
 #include "openkal/client/ChatWidget.h"
@@ -189,6 +190,7 @@ namespace openkal::client {
         std::optional<ClientRuntimeConfig> m_runtime;
         ClientShutdownSignal m_shutdown_signal;
         std::int32_t m_preferred_character_id = 0;
+        bool m_reenter_world = false;
         std::string m_connection_message;
         bool m_multiplayer = false;
     };
@@ -228,6 +230,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
     const std::string& server_map_dir = runtime.server_map_dir();
     const std::string& configuration_root = runtime.configuration_root();
     const std::string& tex_dir = runtime.texture_dir();
+    client::ContentWatcher content_watcher(configuration_root);
     settings::ClientSettings client_settings = runtime.client_settings();
 
     auto& engine = m_engine;
@@ -450,7 +453,15 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
         log::info("OPENKAL_AUTO_BOOT: entering as " + boot.selected.name);
     } else
 #endif
-    {
+        if (std::exchange(m_reenter_world, false) && !multiplayer) {
+        for (const auto& character : roster->list_characters(account_id)) {
+            if (character.id == m_preferred_character_id) {
+                boot.phase = client::ShellPhase::EnterWorld;
+                boot.selected = character;
+            }
+        }
+    }
+    if (boot.phase != client::ShellPhase::EnterWorld) {
         boot = client::BootShell::run(*engine,
                                       ui,
                                       *roster,
@@ -5559,6 +5570,13 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             if (m_connection_message.empty()) {
                 m_connection_message = "Connection lost. Please reconnect.";
             }
+            select_character_requested = true;
+            break;
+        }
+        if (!multiplayer && content_watcher.changed()) {
+            log::info("game data was edited; reloading the world");
+            m_preferred_character_id = boot.selected.id;
+            m_reenter_world = true;
             select_character_requested = true;
             break;
         }

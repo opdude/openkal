@@ -236,6 +236,7 @@ set(OPENKAL_CLIENT_SOURCES
   src/misc/AutoLogin.cpp
   src/misc/ClientTlsConfig.cpp
   src/misc/ClientServerConfig.cpp
+  src/misc/ContentWatcher.cpp
   src/misc/AccountTextInput.cpp
   src/misc/BootShell.cpp
   src/misc/BootShellCharacter.cpp
