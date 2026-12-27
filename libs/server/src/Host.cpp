@@ -104,6 +104,8 @@
 #include "openkal/server/world/WorldInterestIndex.h"
 #include "openkal/terrain/IndoorCollision.h"
 
+#include "net/Socket.h"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -116,7 +118,6 @@
 #include <filesystem>
 #include <limits>
 #include <optional>
-#include <poll.h>
 #include <random>
 #include <sstream>
 #include <string>
@@ -15455,7 +15456,7 @@ namespace openkal::server {
             const auto metrics_poll_begin = runtime_metrics
                                                 ? std::chrono::steady_clock::now()
                                                 : std::chrono::steady_clock::time_point{};
-            ::poll(pfds.data(), static_cast<nfds_t>(pfds.size()), 10);
+            net::poll(pfds.data(), pfds.size(), 10);
             const auto metrics_poll_end = runtime_metrics ? std::chrono::steady_clock::now()
                                                           : std::chrono::steady_clock::time_point{};
             for (std::size_t index = 0; index < clients.size(); ++index) {
@@ -24316,7 +24317,7 @@ namespace openkal::server {
                                        shutdown_deadline - HostConnection::Clock::now())
                                        .count();
             const auto wait_ms = static_cast<int>(std::clamp<std::int64_t>(remaining, 0, 10));
-            ::poll(pending.data(), static_cast<nfds_t>(pending.size()), wait_ms);
+            net::poll(pending.data(), pending.size(), wait_ms);
             for (std::size_t index = 0; index < retiring_connections.size(); ++index) {
                 (void) retiring_connections[index]->flush(pending[index].revents);
             }

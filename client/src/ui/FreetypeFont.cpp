@@ -52,6 +52,10 @@ namespace openkal::client {
 
     std::string FreetypeFont::find_system_sans() {
         static const char* kCandidates[] = {
+#if defined(_WIN32)
+            "openkal/fonts/LiberationSans-Regular.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+#endif
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -69,6 +73,10 @@ namespace openkal::client {
 
     std::string FreetypeFont::find_system_sans_bold() {
         static const char* kCandidates[] = {
+#if defined(_WIN32)
+            "openkal/fonts/LiberationSans-Bold.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+#endif
             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
             "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",

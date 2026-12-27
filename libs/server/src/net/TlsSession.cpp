@@ -8,20 +8,17 @@
  * (at your option) any later version.
  */
 
+#include "Socket.h"
 #include "TlsSession.h"
 
 #include "openkal/platform/Log.h"
 #include "openkal/protocol/Constants.h"
 
 #include <algorithm>
-#include <arpa/inet.h>
 #include <cerrno>
 #include <cstdlib>
 #include <openssl/err.h>
 #include <openssl/x509v3.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 namespace openkal::server {
     namespace {
@@ -32,7 +29,7 @@ namespace openkal::server {
             BIO_clear_retry_flags(bio);
             const int fd = *static_cast<int*>(BIO_get_data(bio));
             const int n =
-                static_cast<int>(::send(fd, data, static_cast<std::size_t>(size), MSG_NOSIGNAL));
+                static_cast<int>(net::send(fd, data, static_cast<std::size_t>(size), MSG_NOSIGNAL));
             if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
                 BIO_set_retry_write(bio);
             }
@@ -42,7 +39,7 @@ namespace openkal::server {
         int socket_read(BIO* bio, char* data, int size) {
             BIO_clear_retry_flags(bio);
             const int fd = *static_cast<int*>(BIO_get_data(bio));
-            const int n = static_cast<int>(::recv(fd, data, static_cast<std::size_t>(size), 0));
+            const int n = static_cast<int>(net::recv(fd, data, static_cast<std::size_t>(size), 0));
             if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
                 BIO_set_retry_read(bio);
             }
@@ -74,7 +71,7 @@ namespace openkal::server {
                 pollfd p{
                     fd, static_cast<short>(error == SSL_ERROR_WANT_WRITE ? POLLOUT : POLLIN), 0};
                 const int result =
-                    ::poll(&p, 1, static_cast<int>(std::max<std::int64_t>(1, remaining)));
+                    net::poll(&p, 1, static_cast<int>(std::max<std::int64_t>(1, remaining)));
                 if (result > 0) {
                     return (p.revents & p.events) != 0;
                 }
@@ -189,8 +186,8 @@ namespace openkal::server {
         m_writeRetrySize = 0;
         m_ssl.reset();
         if (m_fd >= 0) {
-            ::shutdown(m_fd, SHUT_RDWR);
-            ::close(m_fd);
+            net::shutdown(m_fd, SHUT_RDWR);
+            net::close(m_fd);
             m_fd = -1;
         }
     }

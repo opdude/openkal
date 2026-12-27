@@ -20,6 +20,14 @@
 namespace openkal::platform {
     namespace {
 
+        int make_directory(const char* path) {
+#if defined(_WIN32)
+            return ::mkdir(path);
+#else
+            return ::mkdir(path, 0755);
+#endif
+        }
+
         std::string errno_message(const char* operation, int error) {
             const std::error_code code(error, std::generic_category());
             return std::string(operation) + ": " + code.message() + " (errno " +
@@ -134,7 +142,7 @@ namespace openkal::platform {
                     }
                     continue;
                 }
-                if (::mkdir(dir.c_str(), 0755) != 0) {
+                if (make_directory(dir.c_str()) != 0) {
                     if (::stat(dir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
                         return false;
                     }

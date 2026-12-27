@@ -63,6 +63,10 @@ target_compile_definitions(loot_editor
     OPENKAL_REPO_ROOT="${OPENKAL_RESOURCE_ROOT}"
     OPENKAL_RUNTIME_DATA_ROOT="${OPENKAL_RUNTIME_DATA_ROOT}"
 )
+if(WIN32)
+  enable_language(RC)
+  target_sources(loot_editor PRIVATE ${CMAKE_SOURCE_DIR}/client/windows/editor.rc)
+endif()
 add_dependencies(loot_editor openkal_runtime_icons)
 
 set_target_properties(loot_editor PROPERTIES

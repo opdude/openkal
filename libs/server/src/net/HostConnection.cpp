@@ -10,8 +10,9 @@
 
 #include "openkal/server/net/HostConnection.h"
 
+#include "Socket.h"
+
 #include <algorithm>
-#include <poll.h>
 #include <utility>
 
 namespace openkal::server {

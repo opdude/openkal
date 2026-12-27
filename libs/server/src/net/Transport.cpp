@@ -10,34 +10,21 @@
 
 #include "openkal/server/net/Transport.h"
 
+#include "Socket.h"
 #include "TlsSession.h"
 #include "openkal/platform/Log.h"
 #include "openkal/protocol/Constants.h"
 
 #include <algorithm>
-#include <arpa/inet.h>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <poll.h>
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
 #include <utility>
 
 namespace openkal::server {
     namespace {
 
-        bool set_nonblock(int fd) {
-            const int flags = ::fcntl(fd, F_GETFL, 0);
-            if (flags < 0) {
-                return false;
-            }
-            return ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
-        }
+        using net::set_nonblock;
 
         class PosixSession final : public ISession {
           public:
@@ -55,8 +42,8 @@ namespace openkal::server {
 
             void close() override {
                 if (m_fd >= 0) {
-                    ::shutdown(m_fd, SHUT_RDWR);
-                    ::close(m_fd);
+                    net::shutdown(m_fd, SHUT_RDWR);
+                    net::close(m_fd);
                     m_fd = -1;
                 }
             }
@@ -67,7 +54,7 @@ namespace openkal::server {
                 }
                 std::size_t sent = 0;
                 while (sent < size) {
-                    const ssize_t n = ::send(m_fd, data + sent, size - sent, MSG_NOSIGNAL);
+                    const ssize_t n = net::send(m_fd, data + sent, size - sent, MSG_NOSIGNAL);
                     if (n < 0) {
                         if (errno == EINTR) {
                             continue;
@@ -76,7 +63,7 @@ namespace openkal::server {
                             pollfd p{};
                             p.fd = m_fd;
                             p.events = POLLOUT;
-                            if (::poll(&p, 1, 1000) <= 0) {
+                            if (net::poll(&p, 1, 1000) <= 0) {
                                 return false;
                             }
                             continue;
@@ -98,7 +85,7 @@ namespace openkal::server {
                 if (size == 0) {
                     return {SendStatus::Progress, 0};
                 }
-                const ssize_t count = ::send(m_fd, data, size, MSG_NOSIGNAL);
+                const ssize_t count = net::send(m_fd, data, size, MSG_NOSIGNAL);
                 if (count > 0) {
                     return {SendStatus::Progress, static_cast<std::size_t>(count)};
                 }
@@ -123,7 +110,7 @@ namespace openkal::server {
                         return true;
                     }
                     const std::size_t available = protocol::kMaxReceiveBufferLength - buffer.size();
-                    const ssize_t n = ::recv(m_fd, tmp, std::min(sizeof(tmp), available), 0);
+                    const ssize_t n = net::recv(m_fd, tmp, std::min(sizeof(tmp), available), 0);
                     if (n < 0) {
                         if (errno == EINTR) {
                             continue;
@@ -154,7 +141,7 @@ namespace openkal::server {
                 close();
                 m_path = endpoint;
                 ::unlink(m_path.c_str());
-                m_fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+                m_fd = net::socket(AF_UNIX, SOCK_STREAM, 0);
                 if (m_fd < 0) {
                     log::error(std::string("unix socket: ") + std::strerror(errno));
                     return false;
@@ -167,12 +154,12 @@ namespace openkal::server {
                     return false;
                 }
                 std::memcpy(addr.sun_path, m_path.c_str(), m_path.size() + 1);
-                if (::bind(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+                if (net::bind(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
                     log::error(std::string("unix bind: ") + std::strerror(errno));
                     close();
                     return false;
                 }
-                if (::listen(m_fd, 16) != 0) {
+                if (net::listen(m_fd, 16) != 0) {
                     log::error(std::string("unix listen: ") + std::strerror(errno));
                     close();
                     return false;
@@ -183,7 +170,7 @@ namespace openkal::server {
 
             void close() override {
                 if (m_fd >= 0) {
-                    ::close(m_fd);
+                    net::close(m_fd);
                     m_fd = -1;
                 }
                 if (!m_path.empty()) {
@@ -200,7 +187,7 @@ namespace openkal::server {
                 if (m_fd < 0) {
                     return nullptr;
                 }
-                const int cfd = ::accept(m_fd, nullptr, nullptr);
+                const int cfd = net::accept(m_fd, nullptr, nullptr);
                 if (cfd < 0) {
                     return nullptr;
                 }
@@ -233,12 +220,12 @@ namespace openkal::server {
                 }
                 const std::string host = endpoint.substr(0, colon);
                 const int port = std::atoi(endpoint.substr(colon + 1).c_str());
-                m_fd = ::socket(AF_INET, SOCK_STREAM, 0);
+                m_fd = net::socket(AF_INET, SOCK_STREAM, 0);
                 if (m_fd < 0) {
                     return false;
                 }
                 int yes = 1;
-                ::setsockopt(m_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+                net::setsockopt(m_fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
                 sockaddr_in addr{};
                 addr.sin_family = AF_INET;
                 addr.sin_port = htons(static_cast<std::uint16_t>(port));
@@ -248,12 +235,12 @@ namespace openkal::server {
                     close();
                     return false;
                 }
-                if (::bind(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+                if (net::bind(m_fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
                     log::error(std::string("tcp bind: ") + std::strerror(errno));
                     close();
                     return false;
                 }
-                if (::listen(m_fd, 64) != 0) {
+                if (net::listen(m_fd, 64) != 0) {
                     close();
                     return false;
                 }
@@ -268,7 +255,7 @@ namespace openkal::server {
                 m_pending.clear();
                 m_context.reset();
                 if (m_fd >= 0) {
-                    ::close(m_fd);
+                    net::close(m_fd);
                     m_fd = -1;
                 }
             }
@@ -294,16 +281,16 @@ namespace openkal::server {
                         ++it;
                     }
                 }
-                const int cfd = ::accept(m_fd, nullptr, nullptr);
+                const int cfd = net::accept(m_fd, nullptr, nullptr);
                 if (cfd < 0) {
                     return nullptr;
                 }
                 if (m_pending.size() >= 64 || !set_nonblock(cfd)) {
-                    ::close(cfd);
+                    net::close(cfd);
                     return nullptr;
                 }
                 int yes = 1;
-                ::setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+                net::setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
                 auto session = std::make_unique<TlsSession>(cfd, m_context, true, std::string{});
                 if (session->handshake_step()) {
                     return session;
@@ -332,20 +319,20 @@ namespace openkal::server {
     }
 
     std::unique_ptr<ISession> Transport::connect_unix(const std::string& path) {
-        const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        const int fd = net::socket(AF_UNIX, SOCK_STREAM, 0);
         if (fd < 0) {
             return nullptr;
         }
         sockaddr_un addr{};
         addr.sun_family = AF_UNIX;
         if (path.size() >= sizeof(addr.sun_path)) {
-            ::close(fd);
+            net::close(fd);
             return nullptr;
         }
         std::memcpy(addr.sun_path, path.c_str(), path.size() + 1);
-        if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (net::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             log::warn(std::string("unix connect failed: ") + std::strerror(errno));
-            ::close(fd);
+            net::close(fd);
             return nullptr;
         }
         set_nonblock(fd);
@@ -363,42 +350,43 @@ namespace openkal::server {
         if (!context) {
             return nullptr;
         }
-        const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+        const int fd = net::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) {
             return nullptr;
         }
         if (receive_buffer > 0 &&
-            ::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer)) != 0) {
-            ::close(fd);
+            net::setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer)) !=
+                0) {
+            net::close(fd);
             return nullptr;
         }
         if (!set_nonblock(fd)) {
-            ::close(fd);
+            net::close(fd);
             return nullptr;
         }
         sockaddr_in addr{};
         addr.sin_family = AF_INET;
         addr.sin_port = htons(port);
         if (::inet_pton(AF_INET, host.c_str(), &addr.sin_addr) != 1) {
-            ::close(fd);
+            net::close(fd);
             return nullptr;
         }
-        if (::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        if (net::connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
             if (errno != EINPROGRESS) {
-                ::close(fd);
+                net::close(fd);
                 return nullptr;
             }
             pollfd pending{fd, POLLOUT, 0};
             int error = 0;
-            socklen_t length = sizeof(error);
-            if (::poll(&pending, 1, 5000) <= 0 ||
-                ::getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0 || error != 0) {
-                ::close(fd);
+            net::Length length = sizeof(error);
+            if (net::poll(&pending, 1, 5000) <= 0 ||
+                net::getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) != 0 || error != 0) {
+                net::close(fd);
                 return nullptr;
             }
         }
         int yes = 1;
-        ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+        net::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
         auto session = std::make_unique<TlsSession>(
             fd, context, false, tls.server_name.empty() ? host : tls.server_name);
         if (!session->handshake_wait()) {

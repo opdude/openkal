@@ -21,6 +21,14 @@
 
 namespace openkal::server {
     namespace {
+        std::time_t utc_seconds(std::tm& time) {
+#if defined(_WIN32)
+            return _mkgmtime(&time);
+#else
+            return timegm(&time);
+#endif
+        }
+
         bool integer(const platform::Json& value, int minimum, int maximum) {
             return value.is_number() && value.number() >= minimum && value.number() <= maximum &&
                    std::floor(value.number()) == value.number();
@@ -90,7 +98,8 @@ namespace openkal::server {
             return result;
         }
         auto wall = local;
-        result.utc_offset_seconds = static_cast<std::int32_t>(std::difftime(timegm(&wall), now));
+        result.utc_offset_seconds =
+            static_cast<std::int32_t>(std::difftime(utc_seconds(wall), now));
         for (const auto& entry : m_entries) {
             protocol::ClockEvent event{entry.id, entry.name};
             // Two weeks cover two occurrences even for a single-weekday event.

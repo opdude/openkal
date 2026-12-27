@@ -213,7 +213,9 @@ namespace openkal::platform {
             set_error(error, "failed to write temporary profile");
             return ProfileSaveStatus::IoError;
         }
-        if (std::rename(temporary.c_str(), m_path.c_str()) != 0) {
+        std::error_code rename_error;
+        std::filesystem::rename(temporary, m_path, rename_error);
+        if (rename_error) {
             (void) std::remove(temporary.c_str());
             set_error(error, "failed to replace profile with temporary file");
             return ProfileSaveStatus::IoError;

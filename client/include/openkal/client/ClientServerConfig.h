@@ -23,6 +23,8 @@ namespace openkal::client {
     };
 
     /** Reads server/client.json from the active configuration source.
+     * An IPv4 address, optionally with :port, in server.txt beside the program replaces the
+     * packaged one, so players can follow a server that moves without a new package.
      * @param configuration_root Loose or package-backed configuration directory.
      * @return Validated IPv4 endpoint, or no value when missing or malformed.
      */

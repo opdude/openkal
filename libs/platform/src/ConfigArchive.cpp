@@ -11,6 +11,7 @@
 #include "openkal/platform/ConfigArchive.h"
 
 #include <filesystem>
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -66,6 +67,12 @@ namespace openkal::platform {
         }
 
         [[nodiscard]] std::string normalize_path(std::string path) {
+#if defined(_WIN32)
+            std::replace(path.begin(), path.end(), '\\', '/');
+            while (path.compare(0, 2, "./") == 0) {
+                path.erase(0, 2);
+            }
+#endif
             while (path.size() > 1 && path.back() == '/') {
                 path.pop_back();
             }
@@ -252,19 +259,19 @@ namespace openkal::platform {
             std::error_code filesystem_error;
             if (std::filesystem::is_directory(loose_root, filesystem_error)) {
                 unmount();
-                return ConfigurationSource{loose_root.string(), std::nullopt};
+                return ConfigurationSource{loose_root.generic_string(), std::nullopt};
             }
         }
 
         const std::filesystem::path archive_path =
             std::filesystem::path(resource_root) / "config.pak";
         unmount();
-        if (!mount(resource_root, archive_path.string(), error)) {
+        if (!mount(resource_root, archive_path.generic_string(), error)) {
             return std::nullopt;
         }
         return ConfigurationSource{
-            (std::filesystem::path(resource_root) / "config").lexically_normal().string(),
-            archive_path.lexically_normal().string()};
+            (std::filesystem::path(resource_root) / "config").lexically_normal().generic_string(),
+            archive_path.lexically_normal().generic_string()};
     }
 
     void ConfigArchive::unmount() {

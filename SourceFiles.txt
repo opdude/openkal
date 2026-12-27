@@ -476,6 +476,10 @@ client/src/world/TerrainStream.cpp
 client/src/world/WorldObjectCatalog.cpp
 client/src/world/WorldPick.cpp
 client/src/world/WorldRenderCache.cpp
+client/windows/editor.rc
+client/windows/openkal.ico
+client/windows/openkal.rc
+client/windows/utf8.manifest
 cmake/OpenKalCoverage.cmake
 cmake/OpenKalRuntimeIcons.cmake
 cmake/OpenKalWarnings.cmake
@@ -1867,6 +1871,7 @@ libs/server/src/chat/ChatCommandRegistry.cpp
 libs/server/src/chat/ChatService.cpp
 libs/server/src/debug/DebugDummyPlayers.cpp
 libs/server/src/net/HostConnection.cpp
+libs/server/src/net/Socket.h
 libs/server/src/net/TlsSession.cpp
 libs/server/src/net/TlsSession.h
 libs/server/src/net/Transport.cpp

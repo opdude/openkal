@@ -57,6 +57,10 @@ namespace openkal::platform {
     }  // namespace
 
     std::string Path::executable_directory() {
+#if defined(_WIN32)
+        // main() makes the program's folder current, so paths stay relative and any folder name works.
+        return ".";
+#else
         char buf[PATH_MAX];
         const ssize_t n = ::readlink("/proc/self/exe", buf, sizeof(buf) - 1);
         if (n <= 0) {
@@ -72,6 +76,7 @@ namespace openkal::platform {
             return "/";
         }
         return path.substr(0, slash);
+#endif
     }
 
     bool Path::is_directory(const std::string& path) {
@@ -169,6 +174,9 @@ namespace openkal::platform {
     }
 
     std::string Path::config_dir() {
+#if defined(_WIN32)
+        return "save";
+#else
         if (const char* xdg = std::getenv("XDG_CONFIG_HOME")) {
             if (xdg[0] != '\0') {
                 return File::join(xdg, "openkal");
@@ -179,6 +187,7 @@ namespace openkal::platform {
             return "openkal";
         }
         return File::join(File::join(home, ".config"), "openkal");
+#endif
     }
 
     std::string Path::normalize_separators(std::string path) {
@@ -212,6 +221,10 @@ namespace openkal::platform {
         if (relative.empty()) {
             return root;
         }
+#if defined(_WIN32)
+        // Windows file names ignore case, and listing the large art folders is slow there.
+        return File::join(root, normalize_separators(relative));
+#else
         std::string cur = root;
         std::string rel = normalize_separators(relative);
         std::size_t start = 0;
@@ -250,6 +263,7 @@ namespace openkal::platform {
             cur = File::join(cur, matched);
         }
         return cur;
+#endif
     }
 
     std::string Path::resolve_client_asset(const std::string& data_root,

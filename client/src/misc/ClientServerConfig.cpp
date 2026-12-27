@@ -12,12 +12,45 @@
 
 #include "openkal/platform/File.h"
 #include "openkal/platform/Json.h"
+#include "openkal/platform/Log.h"
+#include "openkal/platform/Path.h"
 
 #include <algorithm>
-#include <arpa/inet.h>
 #include <cmath>
+#include <cstdlib>
+#include <sstream>
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <arpa/inet.h>
+#endif
 
 namespace openkal::client {
+    namespace {
+        void apply_local_address(ClientServerConfig& config) {
+            const auto bytes = platform::File::read(
+                platform::join_path(platform::executable_directory(), "server.txt"));
+            if (!bytes) {
+                return;
+            }
+            std::string host;
+            std::istringstream(std::string(bytes->begin(), bytes->end())) >> host;
+            int port = config.port;
+            if (const auto colon = host.find(':'); colon != std::string::npos) {
+                port = std::atoi(host.c_str() + colon + 1);
+                host.resize(colon);
+            }
+            in_addr address{};
+            if (inet_pton(AF_INET, host.c_str(), &address) != 1 || port < 1 || port > 65535) {
+                log::warn("server.txt ignored: expected an address such as 192.168.1.10");
+                return;
+            }
+            config.host = host;
+            config.port = static_cast<std::uint16_t>(port);
+        }
+    }  // namespace
+
     std::optional<ClientServerConfig>
     load_client_server_config(const std::string& configuration_root) {
         const auto bytes =
@@ -41,7 +74,9 @@ namespace openkal::client {
               })))) {
             return std::nullopt;
         }
-        return ClientServerConfig{
+        ClientServerConfig config{
             host.string(), static_cast<std::uint16_t>(port.number()), name.as_string()};
+        apply_local_address(config);
+        return config;
     }
 }  // namespace openkal::client

@@ -94,7 +94,13 @@ if(OPENKAL_INCLUDE_USER_AUDIO)
 endif()
 
 # Runtime configuration and game data maintained by OpenKal.
-if(OPENKAL_RELEASE_BUILD OR CMAKE_BUILD_TYPE STREQUAL "Release")
+if(WIN32)
+  # Relative to the program's folder, which main() makes current.
+  set(OPENKAL_RESOURCE_ROOT "openkal" CACHE STRING
+      "Directory containing OpenKal config.pak at runtime" FORCE)
+  add_compile_definitions(_WIN32_WINNT=0x0A00 _POSIX_THREAD_SAFE_FUNCTIONS _USE_MATH_DEFINES
+                          NOMINMAX WIN32_LEAN_AND_MEAN)
+elseif(OPENKAL_RELEASE_BUILD OR CMAKE_BUILD_TYPE STREQUAL "Release")
   # Do not let an existing development-build cache leak its source path into a
   # distributable binary. The Debian package installs config.pak at this path.
   set(OPENKAL_RESOURCE_ROOT "/usr/share/openkal" CACHE PATH

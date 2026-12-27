@@ -92,6 +92,7 @@ target_link_libraries(openkal_server
     SQLite::SQLite3
     OpenSSL::SSL
     OpenSSL::Crypto
+    $<$<BOOL:${WIN32}>:ws2_32>
 )
 
 target_compile_features(openkal_server PUBLIC cxx_std_17)

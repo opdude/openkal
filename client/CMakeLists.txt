@@ -265,6 +265,13 @@ add_executable(openkal_client
 )
 add_dependencies(openkal_client openkal_config_archive)
 
+if(WIN32)
+  enable_language(RC)
+  target_sources(openkal_client PRIVATE windows/openkal.rc)
+  target_link_libraries(openkal_client PRIVATE ws2_32)
+  set_target_properties(openkal_client PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME OpenKal)
+endif()
+
 find_package(Threads REQUIRED)
 
 target_link_libraries(openkal_client
