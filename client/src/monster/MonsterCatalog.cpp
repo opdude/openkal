@@ -377,9 +377,10 @@ namespace openkal::client {
             if (m_rigs[index].clothes_index() <= 0) {
                 m_rigs[index].set_clothes_index(index);
             }
-            if (m_rigs[index].level() <= 0) {
-                const int stats_level = root.at("stats").at("level").as_int(1);
-                m_rigs[index].set_level(stats_level > 0 ? stats_level : 1);
+            if (const int stats_level = root.at("stats").at("level").as_int(0); stats_level > 0) {
+                m_rigs[index].set_level(stats_level);
+            } else if (m_rigs[index].level() <= 0) {
+                m_rigs[index].set_level(1);
             }
             apply_quest_slots(m_rigs[index], root.at("stats"));
         }
