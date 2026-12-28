@@ -4248,6 +4248,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
     };
 
     client::SocialAction social_mode = client::SocialAction::None;
+    bool pick_up_requested = false;
 
     auto cast_skill_index = [&](int skill_index) -> bool {
         if (behead_animation_active) {
@@ -4284,6 +4285,10 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             return true;
         }
         social_mode = client::SocialAction::None;
+        if (skill_index == client::kPickUpAction) {
+            pick_up_requested = true;
+            return true;
+        }
         const int emote_motion = protocol::Emote::motion_for_shortcut(skill_index);
         if (emote_motion != 0) {
             if (!player_skills.is_learned(skill_index) || player_actor.opening_box() ||
@@ -4308,8 +4313,13 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
         }
         if (protocol::is_transform_into_skill(skill_index)) {
             const int stage = protocol::transform_skill_stage(skill_index);
-            if (!protocol::transform_stage_unlocked(
-                    net.transform_egg_level() > 0 ? net.transform_egg_level() : 1, stage)) {
+            const int egg_level = net.transform_egg_index() > 0 ? net.transform_egg_level() : 0;
+            if (!protocol::transform_stage_unlocked(std::max(1, egg_level), stage)) {
+                game_hud.chat().push_info(
+                    egg_level > 0 ? "This form unlocks when the egg reaches level " +
+                                        std::to_string(stage * 10 + 1) + "."
+                                  : std::string("Wear an ancient animal egg to transform."),
+                    {});
                 return false;
             }
             const int current = protocol::transform_tflag_stage(net.transform_tflag());
@@ -6751,7 +6761,11 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             if (transform_win.drag_skill_index() >= 0 && !input.mouse_left) {
                 if (!skill_bar.try_drop(
                         input.mouse_x, input.mouse_y, transform_win.drag_skill_index())) {
-                    log::debug("transform skill drop missed hotbar");
+                    const int clicked =
+                        transform_win.click_cast_on_release(input.mouse_x, input.mouse_y);
+                    if (clicked >= 0) {
+                        (void) cast_skill_index(clicked);
+                    }
                 }
                 transform_win.set_drag_skill_index(-1);
             }
@@ -7212,17 +7226,6 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
                     transform_win.handle_click(input.mouse_x, input.mouse_y);
                 if (transform_click != client::TransformClickResult::Ignored) {
                     ui_ate_click = true;
-                    if (transform_click == client::TransformClickResult::CastTransform &&
-                        transform_win.last_skill_index() >= 0) {
-                        if (!cast_skill_index(transform_win.last_skill_index())) {
-                            log::debug("transform-window cast rejected");
-                        }
-                    } else if (transform_click == client::TransformClickResult::CastAnimal &&
-                               transform_win.last_skill_index() >= 0) {
-                        if (!cast_skill_index(transform_win.last_skill_index())) {
-                            log::debug("transform-window animal cast rejected");
-                        }
-                    }
                 }
                 const auto inv_click =
                     inv_win.handle_click(input.mouse_x, input.mouse_y, player_bag, player_wear);
@@ -7260,11 +7263,14 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             }
             if (input.mouse_right_clicked && !ui_ate_click) {
                 if (inv_win.contains(input.mouse_x, input.mouse_y)) {
-                    const auto inv_rclick =
-                        inv_win.handle_right_click(input.mouse_x, input.mouse_y, player_bag);
+                    const auto inv_rclick = inv_win.handle_right_click(
+                        input.mouse_x, input.mouse_y, player_bag, player_wear);
                     if (inv_rclick != client::ClickResult::Ignored) {
                         ui_ate_click = true;
-                        if (inv_rclick == client::ClickResult::Consumed) {
+                        if (inv_rclick == client::ClickResult::EquipChanged) {
+                            refresh_player_visuals();
+                            sync_equip_net(inv_win.last_equip_op(), inv_win.last_equip_iid());
+                        } else if (inv_rclick == client::ClickResult::Consumed) {
                             (void) try_use_item(inv_win.last_consumed_index(),
                                                 "inventory",
                                                 0,
@@ -7882,7 +7888,8 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
         // Space: hold to keep looting pouches; tap with no pouches attacks (no
         // hold-to-attack-next). Chat focus already muted Space via mute_gameplay_keys.
         if (want_net && net.connected() && !chat_focused && !cam.fly_mode() &&
-            !local_player.dead() && (input.key_space || input.key_space_pressed)) {
+            !local_player.dead() &&
+            (input.key_space || input.key_space_pressed || pick_up_requested)) {
             if (local_player.resting() && !request_stand()) {
                 // Stay seated if the rest-off packet could not be sent.
             } else if (!local_player.resting()) {
@@ -7907,7 +7914,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
                 const bool have_loot =
                     pending_pickup_id != 0 || selected_item_id != 0 || nearest_item != 0;
 
-                if (have_loot && input.key_space) {
+                if (have_loot && (input.key_space || pick_up_requested)) {
                     // Hold Space: chain-pick every pouch; never fall through to
                     // attacking.
                     if (pending_pickup_id == 0) {
@@ -7962,6 +7969,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
                 }
             }
         }
+        pick_up_requested = false;
         if (want_net && net.connected() && !chat_focused && !local_player.dead() &&
             input.key_f_pressed) {
             if (local_player.resting() && !request_stand()) {

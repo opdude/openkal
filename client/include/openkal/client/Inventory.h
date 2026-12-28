@@ -1168,13 +1168,14 @@ namespace openkal::client {
         ClickResult handle_click(float mx, float my, Bag& bag, Wear& wear_out);
 
         /**
-         * Right-click: consume a usable stack (teleport / refresh), else no-op.
+         * Right-click: wear equipment or consume a usable stack (teleport / refresh).
          * @param mx Cursor X in framebuffer pixels.
          * @param my Cursor Y in framebuffer pixels.
          * @param bag Player bag.
-         * @return Consumed, Handled, or Ignored.
+         * @param wear Worn set the equipment is checked against.
+         * @return EquipChanged, Consumed, Handled, or Ignored.
          */
-        ClickResult handle_right_click(float mx, float my, Bag& bag);
+        ClickResult handle_right_click(float mx, float my, Bag& bag, Wear& wear);
 
         /**
          * Completes a bag press: drag swap/destroy, or toggle-equip on a second click.
@@ -1230,6 +1231,12 @@ namespace openkal::client {
         void draw_drag_ghost(UiAssets& ui, float mx, float my) const;
 
       private:
+        /**
+         * Wears a normal-bag item, as double-click and right-click do.
+         * @return EquipChanged, Handled when it is worn or cooling down, or Ignored if it cannot be.
+         */
+        ClickResult equip_from_bag(int slot, Bag& bag, Wear& wear);
+
         /** Rebuilds the compact display without changing item storage or lock domains.
          * @param bag Current inventory contents.
          */

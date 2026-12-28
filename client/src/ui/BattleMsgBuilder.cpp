@@ -122,6 +122,12 @@ namespace openkal::client {
             return "Not enough inventory slots.";
         case protocol::SystemMessageId::EnchantFailed:
             return "Enchanting Failed.";
+        case protocol::SystemMessageId::NotEnoughRage:
+            return "Not enough rage to transform. Defeat monsters to fill it.";
+        case protocol::SystemMessageId::NotTransformArea:
+            return "You cannot transform in a town.";
+        case protocol::SystemMessageId::NotTransformByFlag:
+            return "You cannot transform while carrying a standard.";
         case protocol::SystemMessageId::AccountBound:
             return "Action not possible, item bound.";
         default:

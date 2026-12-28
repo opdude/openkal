@@ -2199,7 +2199,30 @@ namespace openkal::client {
         return ClickResult::Handled;
     }
 
-    ClickResult Window::handle_right_click(float mx, float my, Bag& bag) {
+    ClickResult Window::equip_from_bag(int slot, Bag& bag, Wear& wear) {
+        const auto& stack = bag.normal[static_cast<std::size_t>(slot)];
+        if (stack.equipped) {
+            return ClickResult::Handled;
+        }
+        const std::uint32_t cooldown_key =
+            stack.iid != 0 ? stack.iid : static_cast<std::uint32_t>(stack.index);
+        const auto cooldown_it = m_putoff_cooldown_ms.find(cooldown_key);
+        const std::uint64_t now_ms = steady_ms_now();
+        if (cooldown_it != m_putoff_cooldown_ms.end() && now_ms < cooldown_it->second) {
+            return ClickResult::Handled;
+        }
+        const auto eq =
+            Bag::toggle_equip_slot(bag, slot, wear, *m_catalog, m_player_clazz, m_player_level);
+        if (eq.changed) {
+            m_last_equip_op = eq.op;
+            m_last_equip_index = eq.index;
+            m_last_equip_iid = eq.iid;
+            return ClickResult::EquipChanged;
+        }
+        return ClickResult::Ignored;
+    }
+
+    ClickResult Window::handle_right_click(float mx, float my, Bag& bag, Wear& wear) {
         refresh_general_projection(bag);
         if (!m_open || !contains(mx, my)) {
             return ClickResult::Ignored;
@@ -2226,6 +2249,10 @@ namespace openkal::client {
             return ClickResult::Handled;
         }
         const ItemDef* def = m_catalog->find(stack.index);
+        if (def && m_tab == Tab::Normal && def->can_equip()) {
+            const auto equipped = equip_from_bag(hit, bag, wear);
+            return equipped == ClickResult::Ignored ? ClickResult::Handled : equipped;
+        }
         if (!def || def->is_task() || !def->is_consumable() || def->auto_hp()) {
             return ClickResult::Handled;
         }
@@ -2471,30 +2498,9 @@ namespace openkal::client {
             return ClickResult::DroppedOnWorld;
         }
         if (arm && press >= 0 && m_source_tab == Tab::Normal && m_catalog) {
-            const auto& press_stack = bag.normal[static_cast<std::size_t>(press)];
-            if (press_stack.equipped) {
-                return ClickResult::Handled;
-            }
-            const std::uint32_t cooldown_key = press_stack.iid != 0
-                                                   ? press_stack.iid
-                                                   : static_cast<std::uint32_t>(press_stack.index);
-            const auto cooldown_it = m_putoff_cooldown_ms.find(cooldown_key);
-            const std::uint64_t now_ms = steady_ms_now();
-            if (cooldown_it != m_putoff_cooldown_ms.end() && now_ms < cooldown_it->second) {
-                return ClickResult::Handled;
-            }
-            const auto eq = Bag::toggle_equip_slot(
-                bag, press, wear_out, *m_catalog, m_player_clazz, m_player_level);
-            if (eq.changed) {
-                if (eq.op == EquipNetOp::PutOff) {
-                    const std::uint32_t cooldown_key =
-                        eq.iid != 0 ? eq.iid : static_cast<std::uint32_t>(eq.index);
-                    m_putoff_cooldown_ms[cooldown_key] = steady_ms_now() + kEquipCooldownMs;
-                }
-                m_last_equip_op = eq.op;
-                m_last_equip_index = eq.index;
-                m_last_equip_iid = eq.iid;
-                return ClickResult::EquipChanged;
+            const auto equipped = equip_from_bag(press, bag, wear_out);
+            if (equipped != ClickResult::Ignored) {
+                return equipped;
             }
         }
         return ClickResult::Ignored;

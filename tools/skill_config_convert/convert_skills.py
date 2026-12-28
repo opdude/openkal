@@ -630,6 +630,48 @@ def skill_relpath(doc: Dict[str, Any]) -> str:
     return f"{role}/{skill_filename(int(doc['index']), name)}"
 
 
+# Action-tab entries: shortcut, name, icon, description. Emotes start at 2022 in
+# action-10 motion order (docs/Emotes.md).
+SHARED_ACTIONS = [
+    (0, "Run", "active002", "Move faster than normal.#nHotkey: Z"),
+    (11, "Rest", "action002", "Sit down to recover health and energy.#nHotkey: X"),
+    (2001, "Guild", "action012", "Open the guild window."),
+    (2002, "Party", "action010", "Invite a player to your party."),
+    (2003, "Trade", "action001", "Trade with a player."),
+    (2004, "Whisper", "action016", "Send a private message to a player."),
+    (2006, "Pick Up", "action003", "Pick up items on the ground.#nHotkey: Space"),
+    (200, "Transform 1", "sinsu001", "First ancient animal form.#nEgg level 11"),
+    (201, "Transform 2", "sinsu002", "Second ancient animal form.#nEgg level 21"),
+    (202, "Transform 3", "sinsu003", "Third ancient animal form.#nEgg level 31"),
+]
+EMOTES = (
+    "Bow", "Yes", "No", "Laugh", "Hug", "Excitement", "Anger", "Yawn", "Best", "Clap",
+    "Hand", "Cheers", "There", "Provocation", "Dance", "Show Off", "Forward", "Kiss",
+    "Bashfulness", "Drink",
+)
+
+
+def shared_action_docs() -> List[Dict[str, Any]]:
+    """Build the Action tab, which neither InitSkill nor jobsystem describes."""
+    entries = SHARED_ACTIONS + [
+        (2022 + i, name, f"action{20 + i:03}", "Emote.") for i, name in enumerate(EMOTES)
+    ]
+    return [
+        {
+            "class": -100,
+            "role": "action",
+            "index": index,
+            "name": name,
+            "maxLevel": 1,
+            "key": f"action-{index}",
+            "image": image,
+            "desc": "#n" + desc,
+            "type": ["active", "once"],
+        }
+        for index, name, image, desc in entries
+    ]
+
+
 def convert_skills(
     init_path: Path,
     job_path: Path,
@@ -669,7 +711,7 @@ def convert_skills(
             continue
         extras.append(job)
 
-    all_docs: List[Dict[str, Any]] = list(init_docs.values()) + extras
+    all_docs: List[Dict[str, Any]] = list(init_docs.values()) + extras + shared_action_docs()
     if only_index is not None:
         all_docs = [d for d in all_docs if int(d["index"]) == only_index]
         if not all_docs:

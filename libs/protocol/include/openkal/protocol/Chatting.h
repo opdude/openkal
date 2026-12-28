@@ -61,6 +61,9 @@ namespace openkal::protocol {
         PriorityOfItem = 22,
         NotEnoughInvenSlot = 39,
         EnchantFailed = 54,
+        NotEnoughRage = 65,
+        NotTransformArea = 66,
+        NotTransformByFlag = 76,
         AccountBound = 77,
     };
 

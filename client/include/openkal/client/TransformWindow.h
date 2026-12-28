@@ -29,8 +29,6 @@ namespace openkal::client {
     enum class TransformClickResult {
         Ignored = 0,
         Consumed,
-        CastTransform,
-        CastAnimal,
         DragBegin,
     };
 
@@ -162,6 +160,9 @@ namespace openkal::client {
         void set_drag_skill_index(int index) {
             m_drag_skill_index = index;
         }
+
+        /** @return Pressed skill when released on its own icon (a click), or -1 for a drag. */
+        [[nodiscard]] int click_cast_on_release(float mx, float my) const;
 
         /** @return True while the window itself is being dragged. */
         [[nodiscard]] bool dragging() const {

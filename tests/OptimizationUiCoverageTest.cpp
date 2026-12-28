@@ -879,7 +879,8 @@ namespace {
         window.update_pointer({}, bag);
         expect(window.grid_slot_rect(20, x, y, w, h),
                "filtered consumable has a visible source cell");
-        expect(window.handle_right_click(x + w / 2, y + h / 2, bag) == ClickResult::Consumed &&
+        expect(window.handle_right_click(x + w / 2, y + h / 2, bag, wear) ==
+                       ClickResult::Consumed &&
                    window.last_consumed_slot() == 20 && bag.normal[20].iid == 1020,
                "filtered right-click addresses the exact instance without optimistic mutation");
         const auto toggle = control(window, document, "filter.weapons");

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -898,10 +899,16 @@ namespace openkal::client {
                 const float pad = 6.0f + border;
                 const std::string tip_title = tip->display_name();
                 const std::string tip_body = tip->tooltip_body();
-                float content_w = std::max(ttf_width(tip_face, tip_title, tip_fs),
-                                           ttf_width(tip_face, tip_body, tip_fs));
+                std::vector<std::string> body_lines;
+                std::istringstream body(tip_body);
+                float content_w = ttf_width(tip_face, tip_title, tip_fs);
+                for (std::string line; std::getline(body, line);) {
+                    content_w = std::max(content_w, ttf_width(tip_face, line, tip_fs));
+                    body_lines.push_back(std::move(line));
+                }
                 const float box_w = content_w + pad * 2.0f;
-                const float box_h = pad * 2.0f + tip_line_h * (tip_body.empty() ? 1.0f : 2.0f);
+                const float box_h =
+                    pad * 2.0f + tip_line_h * static_cast<float>(1 + body_lines.size());
                 float tip_x = 0.0f;
                 float tip_y = 0.0f;
                 ItemTooltip::place_near_cursor(
@@ -916,16 +923,11 @@ namespace openkal::client {
                          0.95f,
                          0.75f,
                          tip_fs);
-                if (!tip_body.empty()) {
-                    draw_ttf(engine,
-                             tip_face,
-                             tip_x + pad,
-                             tip_y + pad + tip_line_h,
-                             tip_body,
-                             0.92f,
-                             0.92f,
-                             0.88f,
-                             tip_fs);
+                float line_y = tip_y + pad;
+                for (const std::string& line : body_lines) {
+                    line_y += tip_line_h;
+                    draw_ttf(
+                        engine, tip_face, tip_x + pad, line_y, line, 0.92f, 0.92f, 0.88f, tip_fs);
                 }
             }
         }

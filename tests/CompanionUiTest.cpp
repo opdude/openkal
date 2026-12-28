@@ -71,6 +71,9 @@ namespace {
                     const float y = window.y() + (grid->y() + 16) * scale;
                     expect(window.handle_click(x, y) == TransformClickResult::DragBegin,
                            "Shinsu stage and skill dragging follows layout");
+                    expect(window.click_cast_on_release(x, y) == window.drag_skill_index() &&
+                               window.click_cast_on_release(x, y - 40 * scale) == -1,
+                           "releasing on the same Shinsu icon casts it, elsewhere is a drag");
                     window.set_drag_skill_index(-1);
                 }
             }

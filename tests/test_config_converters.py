@@ -170,6 +170,27 @@ class ConverterCompatibilityTests(unittest.TestCase):
                                '--out', config / 'npcs', success=False)
             self.assertTrue((config / 'npcs/51002_placed_guide.json').is_file())
 
+    def test_teleport_scroll_destinations(self):
+        sys.path.insert(0, str(REPO / 'tools/item_config_convert'))
+        from convert_items import teleport_destination
+
+        # The second number tells party from single scrolls, not where they lead.
+        self.assertEqual(teleport_destination([0, 0, 2]), {'map': 0, 'loc': 2})
+        self.assertEqual(teleport_destination([0, 1, 2]), {'map': 0, 'loc': 2})
+        self.assertEqual(teleport_destination([0, 1, 8]),
+                         {'map': 0, 'x': 359621, 'y': 233760, 'z': 28718})
+        self.assertEqual(teleport_destination([69464, 2, 17223]),
+                         {'map': 25, 'x': 69464, 'y': 17223})
+
+    def test_action_tab_entries(self):
+        sys.path.insert(0, str(REPO / 'tools/skill_config_convert'))
+        from convert_skills import shared_action_docs
+
+        docs = {doc['index']: doc for doc in shared_action_docs()}
+        self.assertTrue(set(range(2022, 2042)) | {0, 11, 200, 201, 202, 2006} <= docs.keys())
+        self.assertEqual({doc['role'] for doc in docs.values()}, {'action'})
+        self.assertEqual((docs[2036]['name'], docs[2036]['image']), ('Dance', 'action034'))
+
 
 if __name__ == '__main__':
     READER = Path(sys.argv.pop(1))

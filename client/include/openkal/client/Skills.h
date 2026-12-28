@@ -862,6 +862,9 @@ namespace openkal::client {
         Emote,
     };
 
+    /** Action-tab shortcut that collects nearby drops, like the Space key. */
+    inline constexpr int kPickUpAction = 2006;
+
     /** Shared player interaction action. Party and Trade use the active skill slot. */
     enum class SocialAction : std::uint8_t { None, Guild, Party, Trade, Whisper, Removed };
 

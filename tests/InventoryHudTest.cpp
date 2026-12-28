@@ -1369,7 +1369,7 @@ namespace {
                 }
             }
             (void) win.grid_slot_rect(kOtherSectionSlots + 2, x, y, w, h);
-            expect(win.handle_right_click(x + w / 2, y + h / 2, bag) == ClickResult::Handled,
+            expect(win.handle_right_click(x + w / 2, y + h / 2, bag, wear) == ClickResult::Handled,
                    "Task Items reject manual use");
             (void) win.handle_click(x + w / 2, y + h / 2, bag, wear);
             expect(!win.capturing_pointer(), "Task Items never start a pointer drag");
@@ -1516,7 +1516,7 @@ namespace {
         select(1);
         float x, y, w, h;
         expect(win.grid_slot_rect(10, x, y, w, h), "filtered consumable is visible");
-        expect(win.handle_right_click(x + w / 2, y + h / 2, bag) == ClickResult::Consumed &&
+        expect(win.handle_right_click(x + w / 2, y + h / 2, bag, wear) == ClickResult::Consumed &&
                    win.last_consumed_slot() == 10,
                "right-click use addresses the filtered instance");
         const auto filter = control(win, doc, "filter.weapons");
@@ -1601,6 +1601,10 @@ namespace {
         expect(win.handle_release(x + w / 2, y + h / 2, bag, wear) == ClickResult::EquipChanged &&
                    win.last_equip_iid() == 8500 && bag.normal[20].iid == 8500,
                "filtered double-click equips the exact source instance after acknowledgement");
+        expect(win.handle_right_click(x + w / 2, y + h / 2, bag, wear) ==
+                       ClickResult::EquipChanged &&
+                   win.last_equip_iid() == 8500 && bag.normal[20].iid == 8500,
+               "right-click equips the same instance as double-click");
         // A completely occupied bag has no writable blank cells, even when all
         // its contents are excluded by the filter.
         bag.clear();
@@ -1638,7 +1642,8 @@ namespace {
         for (int cell : {0, 1}) {
             float x = 0, y = 0, w = 0, h = 0;
             expect(win.grid_slot_rect(cell, x, y, w, h), "locate each scroll instance");
-            expect(win.handle_right_click(x + w / 2, y + h / 2, bag) == ClickResult::Consumed &&
+            expect(win.handle_right_click(x + w / 2, y + h / 2, bag, wear) ==
+                           ClickResult::Consumed &&
                        win.last_consumed_iid() == static_cast<std::uint32_t>(901 + cell) &&
                        win.last_teleport_loc() == 0,
                    "scroll right-click requests the exact bound or ordinary instance");

@@ -146,10 +146,29 @@ namespace openkal::client {
             return def.name();
         }
 
+        /** Monster skills reuse the animal skill numbers, so the race has to pick the class. */
+        [[nodiscard]] const SkillDef* animal_skill(const Catalog* catalog, int race, int slot) {
+            return catalog ? catalog->find(protocol::animal_skill_class(race),
+                                           animal_skill_for_slot(race, slot))
+                           : nullptr;
+        }
+
+        [[nodiscard]] std::string stage_hint(int stage, int egg_level) {
+            if (!protocol::transform_stage_unlocked(egg_level, stage)) {
+                return "Unlocks when the egg reaches level " + std::to_string(stage * 10 + 1) +
+                       ".\nThe egg gains levels while you wear it and hunt.";
+            }
+            const int percent = static_cast<int>(
+                std::ceil(100.0 * protocol::need_rage_for_stage(stage) / protocol::max_rage()));
+            return "Click to transform, click again to change back.\nNeeds the rage bar at " +
+                   std::to_string(percent) + "%. Does not work in towns.";
+        }
+
         void draw_skill_hover_tip(engine::IEngine& engine,
                                   WidgetTools& ui,
                                   const FreetypeFont& font,
-                                  const SkillDef& def,
+                                  const std::string& title,
+                                  const std::string& body,
                                   float cursor_x,
                                   float cursor_y,
                                   float screen_w,
@@ -161,8 +180,6 @@ namespace openkal::client {
             const float border = WidgetTools::overlay_border_thickness(s);
             const float pad = 6.0f + border;
             const float max_text_w = 280.0f;
-            const std::string title = def.display_name();
-            const std::string body = def.tooltip_body();
 
             std::vector<std::string> body_lines;
             {
@@ -179,14 +196,12 @@ namespace openkal::client {
                     }
                     cur.push_back(ch);
                     if (font.text_width(cur, fs) > max_text_w) {
-                        cur.pop_back();
-                        if (cur.empty()) {
-                            cur.push_back(ch);
-                            flush();
-                        } else {
-                            flush();
-                            cur.push_back(ch);
-                        }
+                        const auto space = cur.rfind(' ');
+                        const bool split = space != std::string::npos && space > 0;
+                        std::string rest = split ? cur.substr(space + 1) : std::string(1, ch);
+                        cur.resize(split ? space : std::max<std::size_t>(cur.size() - 1, 1));
+                        flush();
+                        cur = std::move(rest);
                     }
                 }
                 if (!cur.empty()) {
@@ -416,6 +431,28 @@ namespace openkal::client {
         return TransformClickResult::Consumed;
     }
 
+    int TransformWindow::click_cast_on_release(float mx, float my) const {
+        if (!m_open || m_drag_skill_index < 0) {
+            return -1;
+        }
+        const float s = std::max(0.25f, m_scale);
+        const int stage = protocol::transform_skill_stage(m_drag_skill_index);
+        for (int i = 0; i < 3; ++i) {
+            float ix = 0, iy = 0, iw = 0, ih = 0;
+            if (stage > 0) {
+                stage_button_rect(m_v1, s, i, m_x, m_y, ix, iy, iw, ih);
+            } else {
+                animal_slot_rect(m_v1, s, i, m_x, m_y, ix, iy, iw, ih);
+            }
+            const int skill = stage > 0 ? protocol::transform_into_skill(i + 1)
+                                        : animal_skill_for_slot(m_race, i);
+            if (skill == m_drag_skill_index && WidgetTools::point_in_rect(mx, my, ix, iy, iw, ih)) {
+                return skill;
+            }
+        }
+        return -1;
+    }
+
     void TransformWindow::draw(engine::IEngine& engine, WidgetTools& ui) const {
         if (!m_open) {
             return;
@@ -423,7 +460,7 @@ namespace openkal::client {
         const float s = std::max(0.25f, m_scale);
         UiVarMap vars;
         vars["ui.ancient_animal"] = "Ancient animal";
-        vars["ui.equip_egg_hint"] = "Equip a Shinsu egg in the sinsu slot.";
+        vars["ui.equip_egg_hint"] = "Right-click an ancient animal egg in your bag to wear it.";
         vars["ui.transform"] = "Transform";
         vars["ui.animal_skills"] = "Animal skills";
         vars["stats.str_label"] = "STR";
@@ -524,7 +561,7 @@ namespace openkal::client {
             animal_slot_rect(m_v1, s, i, m_x, m_y, ix, iy, iw, ih);
             const int skill = animal_skill_for_slot(m_race, i);
             const bool locked = m_form_stage < need_stage_for_animal(skill);
-            const SkillDef* def = m_catalog ? m_catalog->find_any(skill) : nullptr;
+            const SkillDef* def = animal_skill(m_catalog, m_race, i);
             if (def) {
                 const std::string icon = ui.resolve_bmp(def->icon_stem());
                 if (!icon.empty()) {
@@ -567,28 +604,39 @@ namespace openkal::client {
         if (!m_catalog) {
             return;
         }
-        const SkillDef* def = nullptr;
+        std::string title;
+        std::string body;
         if (m_hover_kind == HoverKind::Stage && m_hover_index >= 0 && m_hover_index < 3) {
-            def = m_catalog->find_any(protocol::transform_into_skill(m_hover_index + 1));
-        } else if (m_hover_kind == HoverKind::Animal && m_hover_index >= 0 && m_hover_index < 3) {
-            def = m_catalog->find_any(animal_skill_for_slot(m_race, m_hover_index));
+            const int stage = m_hover_index + 1;
+            title = m_shinsu ? m_shinsu->stage_name(m_race, stage) : std::string{};
+            if (title.empty()) {
+                title = "Transform " + std::to_string(stage);
+            }
+            body = stage_hint(stage, m_level);
+        } else if (m_hover_kind == HoverKind::Animal) {
+            if (const SkillDef* def = animal_skill(m_catalog, m_race, m_hover_index)) {
+                title = def->display_name();
+                body = def->tooltip_body();
+            }
         }
-        if (!def) {
+        if (title.empty()) {
             return;
         }
         draw_skill_hover_tip(
-            engine, ui, font, *def, m_hover_mx, m_hover_my, screen_w, screen_h, m_scale);
+            engine, ui, font, title, body, m_hover_mx, m_hover_my, screen_w, screen_h, m_scale);
     }
 
     void TransformWindow::draw_drag_ghost(WidgetTools& ui, float mx, float my) const {
         if (m_drag_skill_index < 0 || !m_catalog) {
             return;
         }
-        const SkillDef* def = m_catalog->find_any(m_drag_skill_index);
-        if (!def) {
-            return;
-        }
-        const std::string icon = ui.resolve_bmp(def->icon_stem());
+        const int stage = protocol::transform_skill_stage(m_drag_skill_index);
+        const SkillDef* def =
+            stage > 0 ? m_catalog->find_any(m_drag_skill_index)
+                      : m_catalog->find(protocol::animal_skill_class(m_race), m_drag_skill_index);
+        const std::string icon = def         ? ui.resolve_bmp(def->icon_stem())
+                                 : stage > 0 ? ui.resolve_bmp(kStageIconStems[stage - 1])
+                                             : std::string{};
         if (icon.empty()) {
             return;
         }

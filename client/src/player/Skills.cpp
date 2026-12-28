@@ -57,6 +57,8 @@ namespace openkal::client {
 
     namespace {
 
+        constexpr int kMonsterClass = -2;
+
         int role_to_class(const std::string& role) {
             if (role == "knight") {
                 return 0;
@@ -74,7 +76,7 @@ namespace openkal::client {
                 return -1;
             }
             if (role == "monster") {
-                return -2;
+                return kMonsterClass;
             }
             if (role == "common") {
                 return -3;
@@ -784,7 +786,8 @@ namespace openkal::client {
             return false;
         }
         if (is_shared_action(s)) {
-            return s.index() == 0 || s.index() == 11 ||
+            return s.index() == 0 || s.index() == 11 || s.index() == kPickUpAction ||
+                   protocol::is_transform_into_skill(s.index()) ||
                    protocol::Emote::motion_for_shortcut(s.index()) != 0;
         }
         if (s.index() == 0 || s.index() == 11) {
@@ -820,7 +823,7 @@ namespace openkal::client {
     }
 
     bool Catalog::skill_bar_casts_on_click(int clazz, int skill_index) {
-        if (skill_index == 0 || skill_index == 11 ||
+        if (skill_index == 0 || skill_index == 11 || skill_index == kPickUpAction ||
             protocol::Emote::motion_for_shortcut(skill_index) != 0 ||
             (clazz == 1 && skill_index == 15)) {
             return true;
@@ -1138,7 +1141,7 @@ namespace openkal::client {
 
     const SkillDef* Catalog::find_any(int index) const {
         for (const auto& s : m_all) {
-            if (s.index() == index) {
+            if (s.index() == index && s.clazz() != kMonsterClass) {
                 return &s;
             }
         }
