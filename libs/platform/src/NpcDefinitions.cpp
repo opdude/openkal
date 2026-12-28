@@ -99,6 +99,15 @@ namespace openkal::platform {
                 resolved.push_back(std::move(*positioned));
             }
         }
+        // Dropped only now, since a hidden NPC can still anchor another one's placement.
+        resolved.erase(std::remove_if(resolved.begin(),
+                                      resolved.end(),
+                                      [](const Json& row) {
+                                          const auto& enabled = row.at("enabled");
+                                          return enabled.type() == Json::Type::Bool &&
+                                                 !enabled.boolean();
+                                      }),
+                       resolved.end());
         return resolved;
     }
 }  // namespace openkal::platform

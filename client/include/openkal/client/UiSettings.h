@@ -315,7 +315,19 @@ namespace openkal::client {
          */
         [[nodiscard]] static bool panel_id_from_key(const std::string& key, HudPanelId& out);
 
+        /**
+         * Chooses which group of saved positions to read and write, so that each HUD
+         * arrangement remembers its own panels.
+         * @param key Object name inside a character's entry, "panels" by default.
+         */
+        void set_panel_group(std::string key) {
+            m_panel_group = std::move(key);
+        }
+
       private:
+        /** Name of the object holding the saved panel positions. */
+        std::string m_panel_group = "panels";
+
         /** True when the scale follows the framebuffer height. */
         bool m_scale_auto = true;
 

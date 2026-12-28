@@ -37,11 +37,23 @@ namespace openkal::client {
     }
 
     bool SkillBar::contains(float mx, float my) const {
+        if (m_panel_h > m_panel_w) {
+            return WidgetTools::point_in_rect(mx, my, m_panel_x, m_panel_y, m_panel_w, m_panel_h);
+        }
         const float x = (mx - m_panel_x) / m_scale;
         const float y = (my - m_panel_y) / m_scale;
         return WidgetTools::point_in_rect(x, y, 124, 34, 544, 146) ||
                WidgetTools::point_in_rect(x, y, 0, 28, 136, 152) ||
                WidgetTools::point_in_rect(x, y, 656, 28, 136, 152);
+    }
+
+    bool SkillBar::paged() const {
+        return m_document.find_widget("hotbar_base") && !m_document.find_widget("hotbar_shift");
+    }
+
+    int SkillBar::slot_for_digit(int digit, bool shift) const {
+        const int page = (paged() ? m_page : 0) ^ (shift ? 1 : 0);
+        return (digit == 0 ? 9 : digit - 1) + page * 10;
     }
 
     bool SkillBar::active_rect(float& ix, float& iy, float& iw, float& ih) const {
@@ -61,11 +73,15 @@ namespace openkal::client {
         if (slot < 0 || slot >= static_cast<int>(PlayerSkills::kHotbarSlots)) {
             return false;
         }
+        if (paged() && slot / 10 != m_page) {
+            return false;
+        }
         const UiDocument& doc = m_document;
         const float sx =
             m_panel_w /
             std::max(1.0f, (m_document.window_w() > 0 ? m_document.window_w() : 792.0f));
-        const UiWidget* grid = doc.find_widget(slot < 10 ? "hotbar_base" : "hotbar_shift");
+        const UiWidget* grid =
+            doc.find_widget(slot < 10 || paged() ? "hotbar_base" : "hotbar_shift");
         const int index = slot % 10;
         const int cols = grid ? std::max(1, grid->cols()) : 10;
         iw = (grid ? grid->cell_w() : 32.0f) * sx;
@@ -80,6 +96,9 @@ namespace openkal::client {
 
     bool SkillBar::auto_hp_rect(float& ix, float& iy, float& iw, float& ih) const {
         const auto* widget = m_document.find_widget("auto_hp");
+        if (!widget && paged()) {
+            return false;
+        }
         const float sx =
             m_panel_w / std::max(1.0f, m_document.window_w() > 0 ? m_document.window_w() : 792.0f);
         ix = m_panel_x + (widget ? widget->x() : 624.0f) * sx;
@@ -214,6 +233,24 @@ namespace openkal::client {
         m_press_slot = -1;
         m_drag_slot = -1;
         m_drag_skill = -1;
+        if (paged()) {
+            const auto hit = UiView::hit(m_document,
+                                         nullptr,
+                                         mx,
+                                         my,
+                                         m_panel_x,
+                                         m_panel_y,
+                                         m_panel_w,
+                                         m_panel_h,
+                                         m_scale,
+                                         {},
+                                         nullptr,
+                                         false);
+            if (hit.action() == "skillbar.page") {
+                m_page ^= 1;
+                return true;
+            }
+        }
         if (hit_auto_hp(mx, my)) {
             m_press_slot = kAutoHpSlot;
             m_press_mx = mx;

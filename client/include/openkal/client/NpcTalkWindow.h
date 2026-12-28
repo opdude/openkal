@@ -243,6 +243,9 @@ namespace openkal::client {
             float h = 0.0f;
         };
 
+        /** @return Whether answers are plain clickable text instead of rows with a button. */
+        [[nodiscard]] bool text_links() const;
+
         /** Wraps and paginates content in native client coordinates.
          * @param font Measured FreeType face, or null before the first draw.
          */

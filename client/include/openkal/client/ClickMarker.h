@@ -12,22 +12,23 @@
 
 #include "openkal/engine/engine.h"
 
+#include <string>
+
 namespace openkal::client {
 
     /**
-     * Click-to-move destination cue: a rotating sphere plus a ground ring.
-     *
-     * Packed into the client binary (no Godot PackedScene / ResourceLoader). The
-     * vsh*.bin files are vertex shaders, not this marker.
+     * Click-to-move destination cue: the yin-yang sign from Effect/Tex, drawn stroke by
+     * stroke on the ground and then left glowing until the character arrives.
      */
     class ClickMarker {
       public:
         /**
-         * Builds the sphere, ring, and tint texel, releasing any earlier GPU objects.
-         * @param engine Engine used to create the meshes and texture.
-         * @return True when both meshes and the texel were created.
+         * Builds the ground quads and loads the sign, releasing any earlier GPU objects.
+         * @param engine Engine used to create the meshes and textures.
+         * @param data_root Game data folder holding Effect/Tex.
+         * @return True when every GPU object was created.
          */
-        [[nodiscard]] bool init(engine::IEngine& engine);
+        [[nodiscard]] bool init(engine::IEngine& engine, const std::string& data_root);
 
         /**
          * Releases GPU objects and hides the marker.
@@ -38,8 +39,8 @@ namespace openkal::client {
         /**
          * Places the marker and refreshes its lifetime.
          *
-         * Hop/spin keep running while the same destination is refreshed each frame;
-         * they restart only when the marker was hidden or the XZ target moved.
+         * The animation keeps running while the same destination is refreshed each frame;
+         * it restarts only when the marker was hidden or the XZ target moved.
          * @param wx World X.
          * @param wy World Y (ground height at the destination).
          * @param wz World Z.
@@ -61,20 +62,23 @@ namespace openkal::client {
         }
 
         /**
-         * Draws the rotating sphere and pulsing ring at the destination.
+         * Draws the sign at the destination.
          * @param engine Engine used to submit the draws.
          */
         void draw(engine::IEngine& engine) const;
 
       private:
-        /** Ground ring, centred on the origin in the XZ plane. */
-        engine::MeshHandle m_ring{};
+        /** Ground quad covering one animation frame. */
+        engine::MeshHandle m_frame_quad{};
 
-        /** UV sphere, centred on the origin. */
-        engine::MeshHandle m_sphere{};
+        /** Ground quad covering a whole texture. */
+        engine::MeshHandle m_glow_quad{};
 
-        /** 1x1 white texel used to tint both meshes. */
-        engine::TextureHandle m_texture{};
+        /** Fifteen side-by-side frames of the sign being drawn. */
+        engine::TextureHandle m_frames{};
+
+        /** Finished sign with its glow. */
+        engine::TextureHandle m_glow{};
 
         /** World X of the destination. */
         float m_x = 0.0f;
@@ -88,11 +92,8 @@ namespace openkal::client {
         /** Remaining lifetime in seconds; 0 hides the marker. */
         float m_life = 0.0f;
 
-        /** Seconds since the marker was last shown, driving spin and pulse. */
+        /** Seconds since the marker was last shown, driving the animation. */
         float m_age = 0.0f;
-
-        /** True when the texel was created here and must be destroyed here. */
-        bool m_own_texture = false;
     };
 
 }  // namespace openkal::client

@@ -390,7 +390,26 @@ namespace openkal::client {
             return m_press_slot != -1 || m_drag_slot >= 0;
         }
 
+        /** @return Shortcut page on screen; always 0 when both rows are visible. */
+        [[nodiscard]] int page() const {
+            return m_page;
+        }
+
+        /**
+         * Maps a digit key to a shortcut slot. Shift reaches the page that is not shown.
+         * @param digit Key 0 to 9; 0 is the tenth slot.
+         * @param shift True while Shift is held.
+         * @return Slot index.
+         */
+        [[nodiscard]] int slot_for_digit(int digit, bool shift) const;
+
       private:
+        /** @return True when the layout shows ten slots at a time. */
+        [[nodiscard]] bool paged() const;
+
+        /** Shortcut page on screen. */
+        int m_page = 0;
+
         /** Auto-HP uses the next slot index for pointer capture and dragging. */
         static constexpr int kAutoHpSlot = static_cast<int>(PlayerSkills::kHotbarSlots);
 

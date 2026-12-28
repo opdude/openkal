@@ -246,7 +246,7 @@ namespace openkal::client {
                     medicine.percent = static_cast<int>(percent.number());
                 }
                 layout.set_auto_hp(medicine);
-                const platform::Json& panels = entry.at("panels");
+                const platform::Json& panels = entry.at(m_panel_group);
                 if (panels.is_object()) {
                     for (const auto& [pkey, pos] : panels.object()) {
                         if (pkey == "party") {
@@ -327,7 +327,7 @@ namespace openkal::client {
                 pos.object()["y"] = jnum(party.y());
                 panels.object()["party"] = std::move(pos);
             }
-            entry.object()["panels"] = std::move(panels);
+            entry.object()[m_panel_group] = std::move(panels);
             entry.object()["chat"] = save_chat_filters(layout.chat_filters());
             platform::Json read = jarr();
             for (const auto mail_id : layout.read_mail_ids()) {

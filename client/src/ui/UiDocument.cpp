@@ -268,6 +268,15 @@ namespace openkal::client {
             f.set_downleft("dragon_dialog/compact_bottom_left.bmp");
             f.set_downcenter("dragon_dialog/compact_bottom.bmp");
             f.set_downright("dragon_dialog/compact_bottom_right.bmp");
+        } else if (preset == "original") {
+            f.set_upleft("info-menu-top left.bmp");
+            f.set_upcenter("info-menu-top center.bmp");
+            f.set_upright("info-menu-top right - not close.bmp");
+            f.set_left("info-menu-left.bmp");
+            f.set_right("info-menu-right.bmp");
+            f.set_downleft("info-menu-bottom left.bmp");
+            f.set_downcenter("info-menu-bottom center.bmp");
+            f.set_downright("info-menu-bottom right.bmp");
         } else if (preset == "info_character") {
             f.set_upleft("info-top left(character).bmp");
             f.set_downleft("info-bottom right_2.bmp");
@@ -293,7 +302,8 @@ namespace openkal::client {
         doc.set_chrome_kind(UiChromeKind::NineSlice);
         doc.set_chrome_preset(std::string(preset));
         doc.set_chrome_files(ui_chrome_preset_files(preset));
-        doc.set_chrome_close_button(preset != "dragon_dialog" && preset != "dragon_compact");
+        doc.set_chrome_close_button(preset != "dragon_dialog" && preset != "dragon_compact" &&
+                                    preset != "original");
         if (preset == "dragon_dialog") {
             doc.set_chrome_edges(UiChromeEdges::Repeat);
             doc.set_pad_left(40.0f);
@@ -306,7 +316,7 @@ namespace openkal::client {
             doc.set_pad_top(5.0f);
             doc.set_pad_right(5.0f);
             doc.set_pad_bottom(5.0f);
-        } else if (preset == "info_menu") {
+        } else if (preset == "info_menu" || preset == "original") {
             doc.set_chrome_edges(UiChromeEdges::Stretch);
             doc.set_pad_left(10.0f);
             doc.set_pad_top(40.0f);
@@ -994,9 +1004,9 @@ namespace openkal::client {
         vars["selection.wis"] = "18";
         vars["creation.wis_label"] = "Wisdom";
         vars["creation.wis"] = "18";
-        vars["selection.dex_label"] = "Dexterity";
+        vars["selection.dex_label"] = "Agility";
         vars["selection.dex"] = "18";
-        vars["creation.dex_label"] = "Dexterity";
+        vars["creation.dex_label"] = "Agility";
         vars["creation.dex"] = "18";
         vars["trade.title"] = "Trade with Companion";
         vars["trade.status"] = "Both players must accept. Reject cancels the trade.";

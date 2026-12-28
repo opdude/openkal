@@ -305,7 +305,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
         log::warn("soft cursors missing under config/ui/cursors");
     }
     client::ClickMarker click_marker;
-    if (!click_marker.init(*engine)) {
+    if (!click_marker.init(*engine, profile.data_root())) {
         log::warn("click destination marker mesh failed");
     }
     client::RangeSkillDecal range_skill_decal;
@@ -6257,14 +6257,14 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             }
         }
         // Digits: 1-0 = skill hotbar (sets active + casts) or item shortcuts.
-        // Shift selects the upper ten slots. GLFW digit keys are physical keys.
+        // Shift selects the other ten slots. GLFW digit keys are physical keys.
         for (int digit = 0; digit <= 9; ++digit) {
             const bool hotkey_active = input.key_digit_pressed[digit] || input.key_digit[digit];
             if (chat_focused || !hotkey_active || local_player.dead()) {
                 continue;
             }
             {
-                const int slot = ((digit == 0) ? 9 : (digit - 1)) + (input.key_shift ? 10 : 0);
+                const int slot = skill_bar.slot_for_digit(digit, input.key_shift);
                 const int binding = player_skills.hotbar_slot(slot);
                 if (protocol::shortcut_is_item(binding)) {
                     const int item_index = protocol::shortcut_item_index(binding);
@@ -9942,7 +9942,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
                     std::int32_t su = 0;
                     if (net.take_points(pu, su)) {
                         (void) pu;
-                        (void) su;
+                        skill_win.set_skill_points(su);
                     }
                 }
                 {
@@ -12718,6 +12718,7 @@ int openkal::client::ClientSession::Impl::run(int argc, char** argv, bool skip_s
             }
             exp.set_exp(player_exp_current, player_exp_total);
             exp.set_rage(net.rage(), protocol::max_rage());
+            exp.set_skill_page(skill_bar.page());
             exp.set_auto_hp(skill_bar.auto_hp_available() ? skill_bar.auto_hp_percent() : 0);
             world_map_data = client::MinimapWidgetData{};
             world_map_data.set_world_pos(local_player.pos().x, local_player.pos().z);

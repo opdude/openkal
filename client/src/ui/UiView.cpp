@@ -201,7 +201,8 @@ namespace openkal::client {
                               f.downcenter(),
                               f.downright());
         style.set_exit(f.exit_file(), doc.close_ox(), doc.close_oy());
-        style.set_draw_exit(doc.chrome_preset() != "info_menu" && doc.chrome_close_button() &&
+        style.set_draw_exit(doc.chrome_preset() != "info_menu" &&
+                            doc.chrome_preset() != "original" && doc.chrome_close_button() &&
                             doc.kind() == UiKind::Window &&
                             doc.chrome_kind() == UiChromeKind::NineSlice);
         style.set_title_drag_h(doc.title_drag_h());
@@ -276,6 +277,36 @@ namespace openkal::client {
         sh = lh * s;
     }
 
+    namespace {
+        void draw_panel_background(WidgetTools& ui,
+                                   const UiDocument& doc,
+                                   float x,
+                                   float y,
+                                   float w,
+                                   float h,
+                                   float scale) {
+            constexpr const char* file = "dragon_dialog/panel_background.bmp";
+            if (doc.chrome_preset() == "dragon_dialog") {
+                ui.draw_tex(file, x, y, w, h);
+            } else if (doc.chrome_preset() == "original") {
+                const auto info = ui.tex_info(file);
+                const float s = std::max(0.25f, scale);
+                const float tw = info.width() * s;
+                const float th = info.height() * s;
+                if (tw < 1.0f || th < 1.0f) {
+                    return;
+                }
+                for (float oy = 0.0f; oy < h; oy += th) {
+                    for (float ox = 0.0f; ox < w; ox += tw) {
+                        const float dw = std::min(tw, w - ox);
+                        const float dh = std::min(th, h - oy);
+                        ui.draw_tex_uv(file, x + ox, y + oy, dw, dh, 0, 0, dw / tw, dh / th);
+                    }
+                }
+            }
+        }
+    }  // namespace
+
     void UiView::draw_chrome(WidgetTools& ui,
                              const UiDocument& doc,
                              float client_x,
@@ -288,10 +319,7 @@ namespace openkal::client {
         if (fill_client && ui.renderer() && doc.kind() == UiKind::Window) {
             ui.renderer()->draw_ui_rect(
                 client_x, client_y, client_w, client_h, 0.08f, 0.07f, 0.06f, 1.0f);
-            if (doc.chrome_preset() == "dragon_dialog") {
-                ui.draw_tex(
-                    "dragon_dialog/panel_background.bmp", client_x, client_y, client_w, client_h);
-            }
+            draw_panel_background(ui, doc, client_x, client_y, client_w, client_h, scale);
         }
         if (doc.chrome_kind() == UiChromeKind::Bitmap && !doc.chrome_file().empty()) {
             const auto info = ui.tex_info(doc.chrome_file());
@@ -351,7 +379,8 @@ namespace openkal::client {
             const auto& w = source.viewport().empty() ? source : scrolled;
             const bool chrome_title =
                 w.id() == "title" || w.id() == "dialog_icon" || w.id() == "frame_handle" ||
-                (doc.chrome_preset() == "dragon_dialog" && w.action() == "window.close");
+                ((doc.chrome_preset() == "dragon_dialog" || doc.chrome_preset() == "original") &&
+                 w.action() == "window.close");
             if ((pass == WidgetDrawPass::Content && chrome_title) ||
                 (pass == WidgetDrawPass::ChromeTitle && !chrome_title)) {
                 continue;
@@ -853,10 +882,7 @@ namespace openkal::client {
         if (fill_client && ui.renderer() && doc.kind() == UiKind::Window) {
             ui.renderer()->draw_ui_rect(
                 client_x, client_y, client_w, client_h, 0.08f, 0.07f, 0.06f, 1.0f);
-            if (doc.chrome_preset() == "dragon_dialog") {
-                ui.draw_tex(
-                    "dragon_dialog/panel_background.bmp", client_x, client_y, client_w, client_h);
-            }
+            draw_panel_background(ui, doc, client_x, client_y, client_w, client_h, scale);
         }
         draw_widgets(engine,
                      ui,

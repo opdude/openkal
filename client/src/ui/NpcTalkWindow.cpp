@@ -28,6 +28,7 @@ namespace openkal::client {
         constexpr float kLinkGap = 6.0f;
         constexpr float kNavigationHeight = 44.0f;
         constexpr float kResponsePadding = 8.0f;
+        constexpr float kTextLinkPadding = 3.0f;
         constexpr float kLinkLineStep = 18.0f;
         constexpr float kResponseInset = 20.0f;
         constexpr float kSelectWidth = 76.0f;
@@ -337,6 +338,17 @@ namespace openkal::client {
             if (!row.response) {
                 continue;
             }
+            if (text_links()) {
+                if (UiAssets::point_in_rect(mx,
+                                            my,
+                                            m_x + kResponseInset * s,
+                                            m_y + row.y * s,
+                                            width - 2.0f * kResponseInset * s,
+                                            row.h * s)) {
+                    return activate_link(m_links[row.link_index]);
+                }
+                continue;
+            }
             const float select_y = m_y + (row.y + (row.h - kSelectHeight) * 0.5f) * s;
             if (UiAssets::point_in_rect(
                     mx, my, select_x, select_y, kSelectWidth * s, kSelectHeight * s)) {
@@ -358,6 +370,10 @@ namespace openkal::client {
         return NpcTalkClickResult::Consumed;
     }
 
+    bool NpcTalkWindow::text_links() const {
+        return m_document.chrome_preset() == "original";
+    }
+
     bool NpcTalkWindow::button_enabled(std::string_view action) const {
         if (action == "npc.previous") {
             return m_page > 0;
@@ -369,6 +385,10 @@ namespace openkal::client {
     }
 
     void NpcTalkWindow::layout_content(const FreetypeFont* font) const {
+        const float padding = text_links() ? kTextLinkPadding : kResponsePadding;
+        const float link_height =
+            text_links() ? kLinkLineStep + 2.0f * kTextLinkPadding : kLinkHeight;
+        const float link_gap = text_links() ? 0.0f : kLinkGap;
         const float text_w = std::max(8.0f, m_w - 2.0f * kResponseInset);
         const float response_w = std::max(8.0f, text_w - kSelectWidth - kSelectGap);
         const float text_scale = font && font->pixel_size() > 0
@@ -390,27 +410,26 @@ namespace openkal::client {
                 rows.push_back({{part}, 0, false, 0.0f, kBodyLineStep});
             }
         }
-        const float full_available = std::max(kLinkHeight, m_h - 2.0f * kBodyPad);
-        float available = std::max(kLinkHeight, full_available - kNavigationHeight);
-        const auto max_lines = static_cast<std::size_t>(
-            std::max(1.0f, (available - 2.0f * kResponsePadding) / kLinkLineStep));
+        const float full_available = std::max(link_height, m_h - 2.0f * kBodyPad);
+        float available = std::max(link_height, full_available - kNavigationHeight);
+        const auto max_lines =
+            static_cast<std::size_t>(std::max(1.0f, (available - 2.0f * padding) / kLinkLineStep));
         for (std::size_t i = 0; i < m_links.size(); ++i) {
             auto lines = wrap(m_links[i].text, response_w);
             for (std::size_t first = 0; first < lines.size(); first += max_lines) {
                 const auto last = std::min(first + max_lines, lines.size());
                 std::vector<std::string> part(lines.begin() + first, lines.begin() + last);
-                const float h = std::max(kLinkHeight,
-                                         kLinkLineStep * static_cast<float>(part.size()) +
-                                             2.0f * kResponsePadding);
+                const float h = std::max(
+                    link_height, kLinkLineStep * static_cast<float>(part.size()) + 2.0f * padding);
                 rows.push_back({std::move(part), i, true, 0.0f, h});
             }
         }
         float total_height = 0.0f;
         for (const auto& row : rows) {
-            total_height += row.h + (row.response ? kLinkGap : 0.0f);
+            total_height += row.h + (row.response ? link_gap : 0.0f);
         }
         if (!rows.empty() && rows.back().response) {
-            total_height -= kLinkGap;
+            total_height -= link_gap;
         }
         if (total_height <= full_available) {
             available = full_available;
@@ -424,7 +443,7 @@ namespace openkal::client {
                 y = kBodyPad;
             }
             row.y = y;
-            y += row.h + (row.response ? kLinkGap : 0.0f);
+            y += row.h + (row.response ? link_gap : 0.0f);
             m_pages.back().push_back(std::move(row));
         }
         m_page = std::min(m_page, m_pages.size() - 1);
@@ -475,6 +494,21 @@ namespace openkal::client {
             const float row_w = text_w + 2.0f * kResponsePadding * s;
             const bool row_hovered =
                 UiAssets::point_in_rect(m_pointer_x, m_pointer_y, row_x, row_y, row_w, row_h);
+            if (text_links()) {
+                float link_ty = row_y + kTextLinkPadding * s;
+                for (const auto& part : row.lines) {
+                    font.draw(engine,
+                              text_x,
+                              link_ty,
+                              part,
+                              1.0f,
+                              row_hovered ? 0.95f : 0.78f,
+                              row_hovered ? 0.65f : 0.25f,
+                              text_scale);
+                    link_ty += kLinkLineStep * s;
+                }
+                continue;
+            }
             engine.draw_ui_rect(row_x,
                                 row_y,
                                 row_w,

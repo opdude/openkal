@@ -187,6 +187,14 @@ namespace openkal::client {
         }
 
         /**
+         * Sets the skill points left to spend.
+         * @param points Unspent skill points.
+         */
+        void set_skill_points(int points) {
+            m_skill_points = points;
+        }
+
+        /**
          * Sets the player level.
          * @param level Character level.
          */
@@ -437,6 +445,16 @@ namespace openkal::client {
 
         /** Player level used to gate learning. */
         int m_player_level = 1;
+
+        /** Unspent skill points. */
+        int m_skill_points = 0;
+
+        /**
+         * Tests whether a skill point can buy the next rank of a skill now.
+         * @param skill Skill to test.
+         * @return True when points, level and required skill all allow it.
+         */
+        [[nodiscard]] bool can_rank_up(const SkillDef& skill) const;
 
         /** Job specialty bitmask (1 = wandering). */
         int m_player_specialty = 1;

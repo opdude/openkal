@@ -1241,6 +1241,9 @@ namespace openkal::client {
         /** @return Current vertical offset in grid rows for the active inventory. */
         [[nodiscard]] int scroll_row() const;
 
+        /** @return Distance between bag rows in layout pixels. */
+        [[nodiscard]] int row_pitch() const;
+
         /** @return Maximum scroll offset for the active inventory. */
         [[nodiscard]] int max_scroll_row() const;
 

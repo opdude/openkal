@@ -34,7 +34,7 @@ namespace openkal::terrain {
      */
     [[nodiscard]] bool load_gtx_rgba(const std::string& path, ImageRgba& out);
 
-    /** Loads a true-color TGA (uncompressed or RLE) into RGBA8.
+    /** Loads a true-color (uncompressed or RLE) or 8-bit gray TGA into RGBA8.
      * @param path Path to a .tga file.
      * @param out Destination image.
      * @return True when the image was loaded.

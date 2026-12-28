@@ -40,6 +40,7 @@ namespace openkal::client {
         vars["vital.mp_ratio"] = std::to_string(ratio(status.mp(), status.max_mp()));
         vars["vital.hp_label"] = "HP";
         vars["vital.mp_label"] = "MP";
+        vars["skillbar.page"] = std::to_string(data.skill_page() + 1);
         vars["skillbar.active_label"] = "ACTIVE";
         vars["skillbar.auto_hp_label"] = "AUTO HP";
         vars["skillbar.auto_hp_percent"] = std::to_string(data.auto_hp_percent());

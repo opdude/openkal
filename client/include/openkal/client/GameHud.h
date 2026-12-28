@@ -359,7 +359,24 @@ namespace openkal::client {
             return m_chat;
         }
 
+        /** @return True when the skill bar layout is upright, docked at the right edge. */
+        [[nodiscard]] bool side_bar() const;
+
       private:
+        /**
+         * Places the panels around an upright skill bar and a full-width EXP bar.
+         * @param screen_w Framebuffer width.
+         * @param screen_h Framebuffer height.
+         */
+        void dock_side_bar(float screen_w, float screen_h);
+
+        /**
+         * Draws the full-width EXP and shinsu bar along the bottom edge.
+         * @param ui Bitmap drawing helpers.
+         * @param data Current EXP and shinsu charge.
+         */
+        void draw_exp_bar(WidgetTools& ui, const DragonHudData& data) const;
+
         /**
          * Mutable access to one panel.
          * @param id Panel to fetch.

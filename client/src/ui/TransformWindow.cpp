@@ -428,7 +428,7 @@ namespace openkal::client {
         vars["ui.animal_skills"] = "Animal skills";
         vars["stats.str_label"] = "STR";
         vars["stats.hth_label"] = "HTH";
-        vars["stats.dex_label"] = "DEX";
+        vars["stats.dex_label"] = "AGI";
         vars["stats.intl_label"] = "INT";
         vars["stats.wis_label"] = "WIS";
         vars["transform.equipped"] = m_equipped ? "true" : "false";

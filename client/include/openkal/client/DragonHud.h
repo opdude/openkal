@@ -75,7 +75,20 @@ namespace openkal::client {
             return m_auto_hp_percent;
         }
 
+        /** @param page Zero-based shortcut page shown by a paged skill bar. */
+        void set_skill_page(int page) {
+            m_skill_page = page;
+        }
+
+        /** @return Zero-based shortcut page. */
+        int skill_page() const {
+            return m_skill_page;
+        }
+
       private:
+        /** Shortcut page shown by a paged skill bar. */
+        int m_skill_page = 0;
+
         /** Zero when the slot is empty or the selected medicine has run out. */
         int m_auto_hp_percent = 0;
 

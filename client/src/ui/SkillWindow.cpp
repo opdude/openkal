@@ -250,6 +250,20 @@ namespace openkal::client {
                                                           : nullptr;
         }
 
+        /** Clickable strip under an icon that holds its level, up to the next row. */
+        float level_label_height(const UiDocument& doc) {
+            const UiWidget* grid = doc.find_widget("active_grid");
+            return grid ? std::clamp(grid->pitch_y() - grid->cell_h(), 0.0f, 24.0f) : 24.0f;
+        }
+
+        /** "+" button covering the lower right corner of a skill icon. */
+        void rank_button_rect(float& x, float& y, float& w, float& h) {
+            x += w * 0.55f;
+            y += h * 0.55f;
+            w *= 0.45f;
+            h *= 0.45f;
+        }
+
         constexpr const char* kTabIds[] = {
             "common", "job1", "job2", "job3", "awaken", "action", "talents"};
         constexpr const char* kTabLabels[] = {
@@ -286,6 +300,8 @@ namespace openkal::client {
         vars["skill.action_page"] = m_tab == SkillTab::Action ? "true" : "false";
         vars["skill.class_page"] = m_tab == SkillTab::Action ? "false" : "true";
         vars["skill.tab"] = kTabIds[static_cast<int>(m_tab)];
+        vars["skill.points"] = std::to_string(m_skill_points);
+        vars["skill.points_label"] = "Skill Points";
         vars["ui.active"] = "Active";
         vars["ui.passive"] = "Passive";
         for (int i = 0; i < static_cast<int>(SkillTab::Count); ++i) {
@@ -293,6 +309,16 @@ namespace openkal::client {
         }
         ui_fill_theme_vars(m_v1, vars);
         return vars;
+    }
+
+    bool SkillWindow::can_rank_up(const SkillDef& skill) const {
+        if (!skill.manual_learn() || m_skill_points <= 0 || !m_player ||
+            m_player_level < skill.level_limit() ||
+            m_player->level_of(skill.index()) >= std::max(1, skill.max_level())) {
+            return false;
+        }
+        return skill.require_skill_index() <= 0 ||
+               m_player->level_of(skill.require_skill_index()) >= skill.require_skill_level();
     }
 
     void SkillWindow::set_tab(SkillTab tab) {
@@ -470,7 +496,7 @@ namespace openkal::client {
 
         const float s = std::max(0.25f, m_scale);
         ensure_tab_skills_cache();
-        const float label_extra = 24.0f * s;
+        const float label_extra = level_label_height(m_v1) * s;
         for (int slot = 0; slot < total_slots(m_v1, m_tab); ++slot) {
             float ix = 0, iy = 0, iw = 0, ih = 0;
             if (!skill_slot_rect(m_v1, s, m_tab, slot, m_x, m_y, ix, iy, iw, ih)) {
@@ -563,7 +589,7 @@ namespace openkal::client {
         }
         ensure_tab_skills_cache();
 
-        const float label_extra = 24.0f * s;
+        const float label_extra = level_label_height(m_v1) * s;
         for (int slot = 0; slot < total_slots(m_v1, m_tab); ++slot) {
             float ix = 0, iy = 0, iw = 0, ih = 0;
             if (!skill_slot_rect(m_v1, s, m_tab, slot, m_x, m_y, ix, iy, iw, ih)) {
@@ -581,7 +607,10 @@ namespace openkal::client {
             const bool learned = m_player && m_player->is_learned(skill->index());
             const int have = m_player ? m_player->level_of(skill->index()) : 0;
             const int max_lv = std::max(1, skill->max_level());
-            if (skill->manual_learn() && !learned && have < max_lv) {
+            rank_button_rect(ix, iy, iw, ih);
+            const bool plus =
+                can_rank_up(*skill) && WidgetTools::point_in_rect(mx, my, ix, iy, iw, ih);
+            if (plus || (skill->manual_learn() && !learned && have < max_lv)) {
                 m_last_cast_index = skill->index();
                 return SkillClickResult::Learn;
             }
@@ -661,9 +690,17 @@ namespace openkal::client {
             if (cd > 0.05f) {
                 ui.draw_cooldown_sweep(ix, iy, std::min(iw, ih), cd);
             }
+            if (can_rank_up(*skill)) {
+                float bx = ix, by = iy, bw = iw, bh = ih;
+                rank_button_rect(bx, by, bw, bh);
+                ui.draw_tex("info-character-B-(plus).bmp", bx, by, bw, bh);
+            }
             if (learned && !is_action) {
+                const bool tight = level_label_height(m_v1) < 12.0f;
                 const std::string lv_txt = "Lv " + std::to_string(lv);
-                if (body.ready()) {
+                if (body.ready() && tight) {
+                    ui.draw_stack_count(&body, ix, iy, iw * 0.55f, ih, s, lv);
+                } else if (body.ready()) {
                     body.draw_centered(engine,
                                        ix + iw * 0.5f,
                                        iy + ih + 9.0f * s,

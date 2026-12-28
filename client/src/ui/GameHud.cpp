@@ -111,6 +111,108 @@ namespace openkal::client {
         }
     }  // namespace
 
+    namespace {
+        constexpr float kExpBarW = 1032.0f;
+        constexpr float kExpBarH = 57.0f;
+        // Rows above this one hold only the centre medallion.
+        constexpr float kExpBarTop = 25.0f;
+        constexpr float kMedallionL = 517.0f;
+        constexpr float kMedallionR = 625.0f;
+        constexpr float kLeftCap = 41.0f;
+        constexpr float kRightCap = 990.0f;
+
+        /** Maps EXP artwork columns to the screen: ornaments keep their size, rails stretch. */
+        float exp_bar_x(float source, float screen_w, float s) {
+            const float fixed = kLeftCap + (kMedallionR - kMedallionL) + (kExpBarW - kRightCap);
+            const float k = std::max(0.0f, screen_w - fixed * s) / (kExpBarW - fixed);
+            const float left = std::clamp(source - kLeftCap, 0.0f, kMedallionL - kLeftCap);
+            const float right = std::clamp(source - kMedallionR, 0.0f, kRightCap - kMedallionR);
+            return (left + right) * k + (source - left - right) * s;
+        }
+    }  // namespace
+
+    bool GameHud::side_bar() const {
+        const auto size = hud_native_size(m_layouts, "dragon_hud", 792.0f, 180.0f);
+        return size.second > size.first;
+    }
+
+    void GameHud::dock_side_bar(float screen_w, float screen_h) {
+        const float s = m_scale;
+        const float exp_top = screen_h - (kExpBarH - kExpBarTop) * s;
+        auto& bar = panel(HudPanelId::Dragon);
+        const auto native = hud_native_size(m_layouts, "dragon_hud", 56.0f, 519.0f);
+        const float bar_scale = std::min(s, exp_top / native.second);
+        bar.set_size(native.first * bar_scale, native.second * bar_scale);
+        bar.set_pos(screen_w - bar.w(), exp_top - bar.h());
+
+        auto& minimap = panel(HudPanelId::Minimap);
+        const bool stacked = bar.y() >= minimap.h();
+        minimap.set_pos(screen_w - minimap.w() - (stacked ? 0.0f : bar.w()), 0.0f);
+
+        auto& menu = panel(HudPanelId::MenuBar);
+        const float menu_x = bar.x() - menu.w();
+        const bool clear = menu_x > exp_bar_x(kMedallionR, screen_w, s);
+        menu.set_pos(menu_x, (clear ? exp_top : screen_h - kExpBarH * s) - menu.h());
+
+        auto& chat = panel(HudPanelId::Chat);
+        chat.set_pos(8.0f * s, exp_top - chat.h() - 4.0f * s);
+        auto& clock = panel(HudPanelId::Clock);
+        clock.set_pos(minimap.x() - clock.w() - 8.0f * s, 4.0f * s);
+    }
+
+    void GameHud::draw_exp_bar(WidgetTools& ui, const DragonHudData& data) const {
+        const float s = m_scale;
+        const float top = m_last_h - kExpBarH * s;
+        const auto x = [&](float source) { return exp_bar_x(source, m_last_w, s); };
+        const auto fill = [&](const char* file, float x0, float x1, float y, float h) {
+            ui.draw_tex(file, x(x0), top + y * s, x(x1) - x(x0), h * s);
+        };
+        const auto ratio = [](std::int64_t current, std::int64_t maximum) {
+            return maximum > 0 ? std::clamp(static_cast<double>(current) / maximum, 0.0, 1.0) : 0.0;
+        };
+        constexpr float edges[] = {0.0f, kLeftCap, kMedallionL, kMedallionR, kRightCap, kExpBarW};
+        for (int i = 0; i < 5; ++i) {
+            ui.draw_tex_uv("original/exp_bar.bmp",
+                           x(edges[i]),
+                           top,
+                           x(edges[i + 1]) - x(edges[i]),
+                           kExpBarH * s,
+                           edges[i] / kExpBarW,
+                           0.0f,
+                           edges[i + 1] / kExpBarW,
+                           1.0f);
+        }
+
+        // Each upper cell is a tenth of the level; the long rail is progress through that tenth.
+        const double tenths = ratio(data.current_exp(), data.total_exp()) * 10.0;
+        const int full = std::min(9, static_cast<int>(tenths));
+        const float part = static_cast<float>(std::min(1.0, tenths - full));
+        for (int cell = 0; cell < full; ++cell) {
+            const float left = cell == 0 ? 42.0f : 41.0f + 56.0f * cell;
+            fill("main-prograss-exp bar.bmp", left, 37.5f + 56.0f * (cell + 1), 29.0f, 5.0f);
+        }
+        const float split_l = 541.0f;
+        const float split_r = 600.0f;
+        const float left_len = split_l - 41.0f;
+        const float rail = part * (left_len + 991.0f - split_r);
+        if (rail > 0.0f) {
+            fill("main-prograss-exp1-C.bmp", 41.0f, 41.0f + std::min(rail, left_len), 38.0f, 9.0f);
+        }
+        if (rail > left_len) {
+            fill("main-prograss-exp1-C.bmp", split_r, split_r + rail - left_len, 38.0f, 9.0f);
+        }
+        constexpr float cells[] = {602.0f, 698.0f, 796.0f, 894.0f, 990.0f};
+        const int charge =
+            static_cast<int>(ratio(data.rage_current(), data.rage_total()) * 4.0 + 1e-6);
+        for (int cell = 0; cell < charge; ++cell) {
+            fill("main-prograss-exp bar(sin su).bmp",
+                 cells[cell],
+                 cells[cell + 1] - 3.0f,
+                 29.0f,
+                 5.0f);
+        }
+    }
+
     void GameHud::reset_defaults(float screen_w, float screen_h) {
         const float s = m_scale;
         const auto st_sz = hud_native_size(m_layouts, "status", 220.0f, 72.0f);
@@ -175,6 +277,9 @@ namespace openkal::client {
         clock.set_movable(true);
         clock.set_visible(m_clock_visible);
         m_clock_options_open = false;
+        if (side_bar()) {
+            dock_side_bar(screen_w, screen_h);
+        }
         clamp_to_screen(screen_w, screen_h);
         m_defaults_ready = true;
         m_last_w = screen_w;
@@ -182,7 +287,7 @@ namespace openkal::client {
     }
 
     void GameHud::update_chat_width() {
-        if (m_chat.battle_feed()) {
+        if (m_chat.battle_feed() || side_bar()) {
             return;
         }
         auto& chat = panel(HudPanelId::Chat);
@@ -280,7 +385,8 @@ namespace openkal::client {
     }
 
     bool GameHud::contains(float mx, float my) const {
-        return clock_options_contains(mx, my) || hit_panel(mx, my) >= 0;
+        return clock_options_contains(mx, my) || hit_panel(mx, my) >= 0 ||
+               (side_bar() && my >= m_last_h - (kExpBarH - kExpBarTop) * m_scale);
     }
 
     HudPointerResult
@@ -407,6 +513,9 @@ namespace openkal::client {
 
         const int hit = hit_panel(in.mouse_x, in.mouse_y);
         if (hit < 0) {
+            if (contains(in.mouse_x, in.mouse_y)) {
+                return HudPointerResult::Handled;
+            }
             return HudPointerResult::Ignored;
         }
         auto& p = m_panels[static_cast<std::size_t>(hit)];
@@ -478,6 +587,10 @@ namespace openkal::client {
                                 lay("minimap"));
         }
 
+        if (side_bar()) {
+            draw_exp_bar(ui, exp_data);
+        }
+
         const auto& dragon = panel(HudPanelId::Dragon);
         if (dragon.visible()) {
             const auto size = hud_native_size(m_layouts, "dragon_hud", 792.0f, 180.0f);
@@ -543,7 +656,7 @@ namespace openkal::client {
         const float w = native_w * scale;
         const float h = native_h * scale;
         float x = (m_last_w - w) * 0.5f;
-        float y = panel(HudPanelId::MenuBar).h() + 10.0f * scale;
+        float y = side_bar() ? 0.0f : panel(HudPanelId::MenuBar).h() + 10.0f * scale;
         if (anchor) {
             const float gap = 8.0f * scale;
             x = anchor->right + gap;

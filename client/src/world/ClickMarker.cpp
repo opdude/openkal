@@ -10,153 +10,72 @@
 
 #include "openkal/client/ClickMarker.h"
 
+#include "openkal/platform/Log.h"
+#include "openkal/platform/Path.h"
+#include "openkal/terrain/GtxLoader.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <vector>
+#include <string>
 
 namespace openkal::client {
     namespace {
 
-        constexpr int kRingSegs = 48;
-        constexpr float kRingOuter = 9.0f;
-        constexpr float kRingInner = 6.2f;
-        constexpr float kRingY = 0.45f;
+        constexpr float kRadius = 9.0f;
+        constexpr float kLift = 0.45f;
+        constexpr int kFrames = 15;
+        constexpr float kDrawSeconds = 0.5f;
 
-        constexpr int kSphereSlices = 16;
-        constexpr int kSphereStacks = 10;
-        constexpr float kSphereRadius = 3.5f;
-        constexpr float kSphereAlpha = 0.5f;
-        constexpr float kHopHeight = 12.0f;
-        constexpr float kHopRadPerSec = 8.0f;
-
-        /** Matches the Godot sample: rotate_y(2.0 * delta). */
-        constexpr float kSpinRadPerSec = 2.0f;
-
-        void append_ring(std::vector<engine::VertexP3T2>& verts, std::vector<std::uint32_t>& idx) {
-            const std::uint32_t base = static_cast<std::uint32_t>(verts.size());
-            verts.reserve(verts.size() + static_cast<std::size_t>(kRingSegs * 2));
-            idx.reserve(idx.size() + static_cast<std::size_t>(kRingSegs * 6));
-            for (int i = 0; i < kRingSegs; ++i) {
-                const float a0 =
-                    (static_cast<float>(i) / static_cast<float>(kRingSegs)) * 6.2831853f;
-                const float c = std::cos(a0);
-                const float s = std::sin(a0);
-                verts.push_back({kRingOuter * c, kRingY, kRingOuter * s, 0.0f, 0.0f});
-                verts.push_back({kRingInner * c, kRingY, kRingInner * s, 1.0f, 0.0f});
-            }
-            for (int i = 0; i < kRingSegs; ++i) {
-                const std::uint32_t a = base + static_cast<std::uint32_t>(i * 2);
-                const std::uint32_t b =
-                    base + static_cast<std::uint32_t>(((i + 1) % kRingSegs) * 2);
-                idx.push_back(a);
-                idx.push_back(a + 1);
-                idx.push_back(b);
-                idx.push_back(a + 1);
-                idx.push_back(b + 1);
-                idx.push_back(b);
-            }
+        engine::MeshHandle create_quad(engine::IEngine& engine, float u1) {
+            const engine::VertexP3T2 verts[4] = {
+                {-kRadius, kLift, -kRadius, 0.0f, 0.0f},
+                {kRadius, kLift, -kRadius, u1, 0.0f},
+                {kRadius, kLift, kRadius, u1, 1.0f},
+                {-kRadius, kLift, kRadius, 0.0f, 1.0f},
+            };
+            const std::uint32_t idx[6] = {0, 1, 2, 0, 2, 3};
+            return engine.create_mesh(verts, 4, idx, 6);
         }
 
-        void append_sphere(std::vector<engine::VertexP3T2>& verts,
-                           std::vector<std::uint32_t>& idx) {
-            const std::uint32_t base = static_cast<std::uint32_t>(verts.size());
-            const int cols = kSphereSlices + 1;
-            verts.reserve(verts.size() + static_cast<std::size_t>((kSphereStacks + 1) * cols));
-            for (int y = 0; y <= kSphereStacks; ++y) {
-                const float v = static_cast<float>(y) / static_cast<float>(kSphereStacks);
-                const float phi = v * 3.14159265f;
-                const float sp = std::sin(phi);
-                const float cp = std::cos(phi);
-                for (int x = 0; x <= kSphereSlices; ++x) {
-                    const float u = static_cast<float>(x) / static_cast<float>(kSphereSlices);
-                    const float theta = u * 6.2831853f;
-                    const float st = std::sin(theta);
-                    const float ct = std::cos(theta);
-                    verts.push_back({kSphereRadius * sp * ct,
-                                     kSphereRadius * cp,
-                                     kSphereRadius * sp * st,
-                                     u,
-                                     v});
-                }
+        engine::TextureHandle
+        load(engine::IEngine& engine, const std::string& data_root, const char* name) {
+            const std::string path =
+                platform::join_path(platform::join_path(data_root, "Effect/Tex"), name);
+            terrain::ImageRgba image;
+            if (terrain::load_tga_rgba(path, image) && !image.rgba.empty()) {
+                return engine.create_texture_rgba8(
+                    image.rgba.data(), image.width, image.height, true);
             }
-            for (int y = 0; y < kSphereStacks; ++y) {
-                for (int x = 0; x < kSphereSlices; ++x) {
-                    const std::uint32_t i0 = base + static_cast<std::uint32_t>(y * cols + x);
-                    const std::uint32_t i1 = i0 + 1;
-                    const std::uint32_t i2 = i0 + static_cast<std::uint32_t>(cols);
-                    const std::uint32_t i3 = i2 + 1;
-                    idx.push_back(i0);
-                    idx.push_back(i2);
-                    idx.push_back(i1);
-                    idx.push_back(i1);
-                    idx.push_back(i2);
-                    idx.push_back(i3);
-                }
-            }
-        }
-
-        void draw_tinted(engine::IEngine& engine,
-                         engine::MeshHandle mesh,
-                         engine::TextureHandle tex,
-                         const engine::Mat4& model,
-                         float r,
-                         float g,
-                         float b,
-                         float a,
-                         bool additive) {
-            engine.draw_mesh_textured(mesh,
-                                      tex,
-                                      model,
-                                      /*alpha_blend=*/!additive && a < 0.999f,
-                                      /*two_sided=*/true,
-                                      /*alpha_test=*/false,
-                                      additive,
-                                      0.0f,
-                                      0.0f,
-                                      r,
-                                      g,
-                                      b,
-                                      a);
+            log::warn("ClickMarker: missing " + path);
+            const std::uint8_t px[4] = {120, 110, 60, 255};
+            return engine.create_texture_rgba8(px, 1, 1, true);
         }
 
     }  // namespace
 
-    bool ClickMarker::init(engine::IEngine& engine) {
+    bool ClickMarker::init(engine::IEngine& engine, const std::string& data_root) {
         destroy(engine);
-
-        std::vector<engine::VertexP3T2> ring_verts;
-        std::vector<std::uint32_t> ring_idx;
-        append_ring(ring_verts, ring_idx);
-        m_ring = engine.create_mesh(
-            ring_verts.data(), ring_verts.size(), ring_idx.data(), ring_idx.size());
-
-        std::vector<engine::VertexP3T2> sphere_verts;
-        std::vector<std::uint32_t> sphere_idx;
-        append_sphere(sphere_verts, sphere_idx);
-        m_sphere = engine.create_mesh(
-            sphere_verts.data(), sphere_verts.size(), sphere_idx.data(), sphere_idx.size());
-
-        const std::uint8_t px[4] = {255, 255, 255, 255};
-        m_texture = engine.create_texture_rgba8(px, 1, 1, true);
-        m_own_texture = static_cast<bool>(m_texture);
-        return static_cast<bool>(m_ring) && static_cast<bool>(m_sphere) &&
-               static_cast<bool>(m_texture);
+        m_frame_quad = create_quad(engine, 1.0f / kFrames);
+        m_glow_quad = create_quad(engine, 1.0f);
+        m_frames = load(engine, data_root, "move_circle.tga");
+        m_glow = load(engine, data_root, "move_glow.tga");
+        return static_cast<bool>(m_frame_quad) && static_cast<bool>(m_glow_quad) &&
+               static_cast<bool>(m_frames) && static_cast<bool>(m_glow);
     }
 
     void ClickMarker::destroy(engine::IEngine& engine) {
-        if (m_ring) {
-            engine.destroy_mesh(m_ring);
-            m_ring = {};
+        for (auto* mesh : {&m_frame_quad, &m_glow_quad}) {
+            if (*mesh) {
+                engine.destroy_mesh(*mesh);
+                *mesh = {};
+            }
         }
-        if (m_sphere) {
-            engine.destroy_mesh(m_sphere);
-            m_sphere = {};
-        }
-        if (m_own_texture && m_texture) {
-            engine.destroy_texture(m_texture);
-            m_texture = {};
-            m_own_texture = false;
+        for (auto* texture : {&m_frames, &m_glow}) {
+            if (*texture) {
+                engine.destroy_texture(*texture);
+                *texture = {};
+            }
         }
         m_life = 0.0f;
     }
@@ -188,40 +107,33 @@ namespace openkal::client {
     }
 
     void ClickMarker::draw(engine::IEngine& engine) const {
-        if (!m_texture || m_life <= 0.0f) {
+        if (m_life <= 0.0f || !m_frame_quad || !m_glow_quad) {
             return;
         }
-        const float spin = m_age * kSpinRadPerSec;
-        const float hy = spin * 0.5f;
-        const auto R = engine::Mat4::from_quaternion(0.0f, std::sin(hy), 0.0f, std::cos(hy));
-        const auto T = engine::Mat4::translation(m_x, m_y, m_z);
-
+        const auto model = engine::Mat4::translation(m_x, m_y, m_z);
+        const auto submit =
+            [&](engine::MeshHandle mesh, engine::TextureHandle texture, float u, float strength) {
+                engine.draw_mesh_textured(mesh,
+                                          texture,
+                                          model,
+                                          /*alpha_blend=*/false,
+                                          /*two_sided=*/true,
+                                          /*alpha_test=*/false,
+                                          /*additive=*/true,
+                                          u,
+                                          0.0f,
+                                          strength,
+                                          strength,
+                                          strength,
+                                          1.0f);
+            };
+        const int frame = std::min(kFrames - 1, static_cast<int>(m_age / kDrawSeconds * kFrames));
         engine.set_polygon_offset(-4.0f, -64.0f);
-        if (m_ring) {
-            const float pulse = 0.85f + 0.15f * std::sin(m_age * 10.0f);
-            const auto S = engine::Mat4::scaling(pulse, 1.0f, pulse);
-            const auto model = engine::Mat4::multiply(T, engine::Mat4::multiply(R, S));
-            // Additive cycle — same trick as SelectMarker / circle.GTX on grass.
-            draw_tinted(engine, m_ring, m_texture, model, 1.0f, 0.92f, 0.25f, 1.0f, true);
-            const float pulse2 = 1.15f + 0.2f * std::sin(m_age * 10.0f + 1.5f);
-            const auto S2 = engine::Mat4::scaling(pulse2, 1.0f, pulse2);
-            const auto model2 = engine::Mat4::multiply(T, engine::Mat4::multiply(R, S2));
-            draw_tinted(engine, m_ring, m_texture, model2, 1.0f, 0.55f, 0.1f, 1.0f, true);
-        }
-
-        if (m_sphere) {
-            const float hop = std::fabs(std::sin(m_age * kHopRadPerSec));
-            const float sy = 0.85f + 0.15f * hop;
-            const float sxz = 1.12f - 0.12f * hop;
-            const auto hop_t = engine::Mat4::translation(0.0f, hop * kHopHeight, 0.0f);
-            const auto S = engine::Mat4::scaling(sxz, sy, sxz);
-            const auto lift = engine::Mat4::translation(0.0f, kSphereRadius, 0.0f);
-            const auto model = engine::Mat4::multiply(
-                T,
-                engine::Mat4::multiply(
-                    R, engine::Mat4::multiply(hop_t, engine::Mat4::multiply(S, lift))));
-            draw_tinted(
-                engine, m_sphere, m_texture, model, 1.0f, 0.92f, 0.22f, kSphereAlpha, false);
+        submit(m_frame_quad, m_frames, static_cast<float>(frame) / kFrames, 1.0f);
+        if (m_age > kDrawSeconds) {
+            // The finished sign glows and dims until the character arrives.
+            submit(
+                m_glow_quad, m_glow, 0.0f, 0.5f - 0.5f * std::cos((m_age - kDrawSeconds) * 5.0f));
         }
         engine.set_polygon_offset(0.0f, 0.0f);
     }

@@ -651,7 +651,7 @@ namespace openkal::client {
                 s << kWhite;
                 return;
             }
-            static constexpr const char* kPrimaryNames[] = {"STR", "HTH", "DEX", "WIS", "INT"};
+            static constexpr const char* kPrimaryNames[] = {"STR", "HTH", "AGI", "WIS", "INT"};
             static constexpr const char* kTierColors[] = {
                 kDarkGray, kWhite, kGreen, kYellow, kOrange, kRed, kBlue, kPurple};
             s << kTierColors[bonus.tier() - 1] << "Black Magic: " << bonus.tier_name() << kEndl;
@@ -680,7 +680,7 @@ namespace openkal::client {
             if (bonus.tier() == 0) {
                 return;
             }
-            static constexpr const char* kPrimaryNames[] = {"STR", "HTH", "DEX", "WIS", "INT"};
+            static constexpr const char* kPrimaryNames[] = {"STR", "HTH", "AGI", "WIS", "INT"};
             static constexpr const char* kTierColors[] = {
                 kDarkGray, kWhite, kGreen, kYellow, kOrange, kRed, kBlue, kPurple};
             s << kWhite << kEbRule << kEndl;

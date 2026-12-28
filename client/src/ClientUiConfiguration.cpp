@@ -19,6 +19,12 @@ namespace openkal::client {
     void ClientUiConfiguration::initialize(const std::string& save_dir,
                                            const std::string& configuration_root) {
         m_settings_path = platform::join_path(save_dir, "ui_settings.json");
+        m_layouts.set_directory(platform::join_path(configuration_root, "ui"));
+        m_layouts.preload_defaults();
+        const auto& skill_bar = m_layouts.get("dragon_hud");
+        if (skill_bar.get_f("window.h", 0.0f) > skill_bar.get_f("window.w", 0.0f)) {
+            m_settings.set_panel_group("side_bar_panels");
+        }
         if (!m_settings.load(m_settings_path)) {
             if (!platform::ensure_directory(save_dir)) {
                 log::warn("could not create save directory: " + save_dir);
@@ -26,8 +32,6 @@ namespace openkal::client {
                 log::warn("could not write default UI settings: " + m_settings_path);
             }
         }
-        m_layouts.set_directory(platform::join_path(configuration_root, "ui"));
-        m_layouts.preload_defaults();
     }
 
     const std::string& ClientUiConfiguration::settings_path() const {

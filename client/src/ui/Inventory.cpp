@@ -1566,6 +1566,11 @@ namespace openkal::client {
         return m_scroll_rows[m_tab == Tab::Quest ? 1 : 0];
     }
 
+    int Window::row_pitch() const {
+        const auto* grid = m_v1.find_widget("bag.0");
+        return grid && grid->pitch_y() > 0.0f ? static_cast<int>(grid->pitch_y()) : 46;
+    }
+
     int Window::max_scroll_row() const {
         const auto* viewport = active_viewport();
         const auto* last = m_v1.find_widget(m_tab == Tab::Quest ? "task" : "bag.5");
@@ -1574,8 +1579,8 @@ namespace openkal::client {
         }
         const float bottom = last->y() + (last->rows() - 1) * last->pitch_y() +
                              std::max(last->cell_h(), last->frame_h()) - 5;
-        return std::max(0,
-                        static_cast<int>(std::ceil((bottom - viewport->y() - viewport->h()) / 46)));
+        return std::max(
+            0, static_cast<int>(std::ceil((bottom - viewport->y() - viewport->h()) / row_pitch())));
     }
 
     void Window::set_scroll_row(int row) {
@@ -1631,7 +1636,7 @@ namespace openkal::client {
             return false;
         }
         const auto display = ui_scrolled_widget(
-            *grid, m_v1, {{"inventory.scroll", std::to_string(scroll_row() * 46)}});
+            *grid, m_v1, {{"inventory.scroll", std::to_string(scroll_row() * row_pitch())}});
         const int cell = index % kSlotsPerPage - display.first_slot();
         const int cols = std::max(1, display.cols());
         if (!display.visible() || cell < 0 || cell >= display.rows() * cols) {
@@ -1645,7 +1650,7 @@ namespace openkal::client {
     }
 
     int Window::grid_slot_at(float mx, float my) const {
-        const UiVarMap vars{{"inventory.scroll", std::to_string(scroll_row() * 46)},
+        const UiVarMap vars{{"inventory.scroll", std::to_string(scroll_row() * row_pitch())},
                             {"inventory.normal_active", m_tab == Tab::Normal ? "true" : "false"},
                             {"inventory.quest_active", m_tab == Tab::Quest ? "true" : "false"}};
         const auto hit = UiView::hit(m_v1, nullptr, mx, my, m_x, m_y, m_w, m_h, m_scale, vars);
@@ -2075,6 +2080,12 @@ namespace openkal::client {
         if (control.action() == "inventory.scroll.up" ||
             control.action() == "inventory.scroll.down") {
             set_scroll_row(scroll_row() + (control.action() == "inventory.scroll.up" ? -1 : 1));
+            return ClickResult::Handled;
+        }
+        constexpr std::string_view page_action = "inventory.page.";
+        if (control.action().substr(0, page_action.size()) == page_action) {
+            const int page = std::atoi(control.action().substr(page_action.size()).c_str());
+            set_scroll_row(page * kRowsPerPage);
             return ClickResult::Handled;
         }
         if (control.widget_id() == "scroll_track") {
@@ -2671,10 +2682,14 @@ namespace openkal::client {
         vars["inventory.bag_active"] = "true";
         vars["inventory.normal_active"] = m_tab == Tab::Normal ? "true" : "false";
         vars["inventory.quest_active"] = m_tab == Tab::Quest ? "true" : "false";
+        for (int page = 0; page < kMaxRegisters; ++page) {
+            vars["inventory.on_page" + std::to_string(page + 1)] =
+                scroll_row() / kRowsPerPage == page ? "true" : "false";
+        }
         vars["inventory.register"] = std::to_string(m_register_page);
         vars["inventory.scroll_up_label"] = "^";
         vars["inventory.scroll_down_label"] = "v";
-        vars["inventory.scroll"] = std::to_string(scroll_row() * 46);
+        vars["inventory.scroll"] = std::to_string(scroll_row() * row_pitch());
         vars["inventory.scroll_up"] = scroll_row() > 0 ? "true" : "false";
         vars["inventory.scroll_down"] = scroll_row() < max_scroll_row() ? "true" : "false";
         for (int i = 0; i < kMaxRegisters; ++i) {

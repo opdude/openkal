@@ -987,7 +987,7 @@ namespace openkal::client {
                              status_msg.empty() ? creation.validation_error() : status_msg}};
                         constexpr const char* keys[] = {"str", "hth", "intl", "wis", "dex"};
                         constexpr const char* labels[] = {
-                            "Strength", "Health", "Intelligence", "Wisdom", "Dexterity"};
+                            "Strength", "Health", "Intelligence", "Wisdom", "Agility"};
                         for (int i = 0; i < 5; ++i) {
                             vars[std::string("creation.") + keys[i]] =
                                 std::to_string(creation.stat(i));
@@ -1268,7 +1268,7 @@ namespace openkal::client {
             selection_vars["selection.enter"] = "Enter World";
             constexpr const char* stat_keys[] = {"str", "hth", "intl", "wis", "dex"};
             constexpr const char* stat_labels[] = {
-                "Strength", "Health", "Intelligence", "Wisdom", "Dexterity"};
+                "Strength", "Health", "Intelligence", "Wisdom", "Agility"};
             for (int i = 0; i < 5; ++i) {
                 selection_vars[std::string("selection.") + stat_keys[i] + "_label"] =
                     stat_labels[i];

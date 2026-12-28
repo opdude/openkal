@@ -354,8 +354,10 @@ namespace openkal::terrain {
             return false;
         }
         // Type 2 = uncompressed true-color; type 10 = RLE true-color. Mix FX
-        // (fire_black.tga) and many Effect/Tex flames ship as type 10.
-        if ((image_type != 2 && image_type != 10) || (bpp != 24 && bpp != 32)) {
+        // (fire_black.tga) and many Effect/Tex flames ship as type 10. Type 3 is
+        // uncompressed 8-bit gray (move_circle.tga).
+        const bool gray = image_type == 3 && bpp == 8;
+        if (!gray && ((image_type != 2 && image_type != 10) || (bpp != 24 && bpp != 32))) {
             log::warn("load_tga_rgba: unsupported TGA " + path);
             return false;
         }
@@ -371,7 +373,7 @@ namespace openkal::terrain {
         std::vector<std::uint8_t> raw(pixel_bytes);
         const std::uint8_t* src = bytes->data() + header;
         const std::uint8_t* const src_end = bytes->data() + bytes->size();
-        if (image_type == 2) {
+        if (image_type != 10) {
             if (bytes->size() < header + pixel_bytes) {
                 return false;
             }
@@ -424,8 +426,8 @@ namespace openkal::terrain {
                     (static_cast<std::size_t>(dy) * static_cast<std::size_t>(width) +
                      static_cast<std::size_t>(dx)) *
                     4u;
-                out.rgba[di + 0] = raw[si + 2];
-                out.rgba[di + 1] = raw[si + 1];
+                out.rgba[di + 0] = raw[gray ? si : si + 2];
+                out.rgba[di + 1] = raw[gray ? si : si + 1];
                 out.rgba[di + 2] = raw[si + 0];
                 out.rgba[di + 3] = bpp == 32 ? raw[si + 3] : 255;
             }
