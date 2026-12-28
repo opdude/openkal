@@ -80,6 +80,7 @@ namespace openkal::content_editor {
         void open_record(const QString& path, int spawn = -1);
         void show_record(std::optional<Record> record, int spawn = -1);
         void create_record(bool duplicate = false, bool same_quest = false);
+        void import_original();
         void delete_record();
         [[nodiscard]] bool save();
         [[nodiscard]] bool confirm_leave();
@@ -142,6 +143,7 @@ namespace openkal::content_editor {
         QAction* m_new;
         QAction* m_save;
         QAction* m_duplicate;
+        QAction* m_import;
         QAction* m_delete;
         QAction* m_locate;
         QAction* m_place;

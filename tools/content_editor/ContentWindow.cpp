@@ -10,6 +10,8 @@
 
 #include "ContentWindow.h"
 
+#include "ImportDialog.h"
+#include "OriginalFiles.h"
 #include "JsonEditor.h"
 #include "PlacementPreview.h"
 #include "QuestEditor.h"
@@ -17,6 +19,7 @@
 #include "openkal/platform/RuntimeProfile.h"
 
 #include <QAction>
+#include <QApplication>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QColor>
@@ -39,6 +42,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QSet>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
@@ -78,13 +83,39 @@ namespace openkal::content_editor {
                                   QPoint(rect.at(2).toInt(), rect.at(3).toInt()) * map::kTileSize);
         }
 
-        QString new_id(QWidget* parent, Kind kind) {
+        int upper_id(Kind kind) {
+            return kind == Kind::Quest || kind == Kind::Task || kind == Kind::Item
+                       ? 65535
+                       : std::numeric_limits<int>::max();
+        }
+
+        int free_id(Kind kind, const Catalog& catalog) {
+            QSet<qint64> used;
+            qint64 highest = 0;
+            for (const auto& record : catalog.records()) {
+                if (record.kind == kind) {
+                    const auto id = identity(kind, record.object).section(':', 0, 0).toLongLong();
+                    used.insert(id);
+                    highest = std::max(highest, id);
+                }
+            }
+            qint64 id = highest < upper_id(kind) ? highest + 1 : 1;
+            while (used.contains(id)) {
+                ++id;
+            }
+            return static_cast<int>(std::min<qint64>(id, upper_id(kind)));
+        }
+
+        QString new_id(QWidget* parent, Kind kind, const Catalog& catalog) {
             bool ok = false;
-            const int upper = kind == Kind::Quest || kind == Kind::Task || kind == Kind::Item
-                                  ? 65535
-                                  : std::numeric_limits<int>::max();
-            const int value = QInputDialog::getInt(
-                parent, "New definition", "ID", 1, kind == Kind::Quest ? 0 : 1, upper, 1, &ok);
+            const int value = QInputDialog::getInt(parent,
+                                                   "New definition",
+                                                   "ID (this number is free)",
+                                                   free_id(kind, catalog),
+                                                   kind == Kind::Quest ? 0 : 1,
+                                                   upper_id(kind),
+                                                   1,
+                                                   &ok);
             return ok ? QString::number(value) : QString{};
         }
 
@@ -373,6 +404,8 @@ namespace openkal::content_editor {
         auto* edit = menuBar()->addMenu("&Definition");
         m_new = edit->addAction("New…", QKeySequence::New, this, [this] { create_record(); });
         m_duplicate = edit->addAction("Duplicate…", this, [this] { create_record(true); });
+        m_import =
+            edit->addAction("Add from original game…", this, &ContentWindow::import_original);
         m_delete = edit->addAction("Delete…", this, &ContentWindow::delete_record);
         m_references = edit->addAction("Show references…", this, &ContentWindow::show_references);
         m_follow = edit->addAction("Open reference…", this, [this] { select_reference(false); });
@@ -401,7 +434,7 @@ namespace openkal::content_editor {
         auto* definitions = addToolBar("Definitions");
         definitions->setMovable(false);
         definitions->setToolButtonStyle(Qt::ToolButtonTextOnly);
-        definitions->addActions({m_new, m_save, m_duplicate, m_delete});
+        definitions->addActions({m_new, m_save, m_duplicate, m_import, m_delete});
         definitions->addSeparator();
         definitions->addActions({m_references, m_follow, m_link, m_shop});
         addToolBarBreak();
@@ -434,6 +467,7 @@ namespace openkal::content_editor {
         load_map();
         populate_maps();
         refresh_list();
+        refresh_selection();
         if (!selected.isEmpty()) {
             open_record(selected);
         }
@@ -701,8 +735,8 @@ namespace openkal::content_editor {
         if (same_quest && !quest) {
             return;
         }
-        const auto id =
-            quest ? QString::number(quest->value("index").toInt()) : new_id(this, kind());
+        const auto id = quest ? QString::number(quest->value("index").toInt())
+                              : new_id(this, kind(), m_catalog);
         const int current_flag = quest ? quest->value("flag").toInt(-1) : -1;
         if (id.isEmpty()) {
             return;
@@ -757,6 +791,53 @@ namespace openkal::content_editor {
         if (confirm_leave()) {
             show_record(m_catalog.draft(kind(), object, relative_item_directory(object)));
             refresh_list();
+        }
+    }
+
+    void ContentWindow::import_original() {
+        if (m_catalog.root().isEmpty() || !confirm_leave()) {
+            return;
+        }
+        if (!QFileInfo(m_workspace.data).isDir()) {
+            error("The game's data folder was not found.");
+            return;
+        }
+        QSettings settings("OpenKal", "ContentEditor");
+        const auto folder = QFileDialog::getExistingDirectory(
+            this, "Choose the original game's folder", settings.value("original_game").toString());
+        if (folder.isEmpty()) {
+            return;
+        }
+        const auto original = find_client_data(folder);
+        if (original.isEmpty()) {
+            error("This does not look like the original game.\nChoose the folder that has a "
+                  "\"data\" folder with \"HyperText\" inside it.");
+            return;
+        }
+        settings.setValue("original_game", folder);
+        const auto selected = m_record && m_record->kind == Kind::Item
+                                  ? identity(Kind::Item, m_record->object)
+                                  : QString{};
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        ImportDialog dialog(m_catalog, m_workspace.data, original, selected, this);
+        QApplication::restoreOverrideCursor();
+        if (dialog.exec() != QDialog::Accepted) {
+            return;
+        }
+        auto item = dialog.item();
+        const int id = free_id(Kind::Item, m_catalog);
+        item["index"] = id;
+        m_search->clear();
+        set_category(Kind::Item);
+        show_record(m_catalog.draft(Kind::Item, item, relative_item_directory(item)));
+        if (save()) {
+            details(this,
+                    "Item added",
+                    QString("%1 was added as item number %2.\n\nTo get it in the game, press Enter "
+                            "and type:\n/getitemid %2 1")
+                        .arg(item.value("name").toString())
+                        .arg(id),
+                    dialog.notes());
         }
     }
 
@@ -883,6 +964,7 @@ namespace openkal::content_editor {
         m_file->setText(selected ? (writable ? m_record->path : "Read-only  ·  " + m_record->path)
                                  : m_catalog.root());
         const auto changed = dirty();
+        m_import->setEnabled(!m_catalog.root().isEmpty());
         m_save->setEnabled(writable && changed);
         m_new->setEnabled(!m_catalog.root().isEmpty());
         m_duplicate->setEnabled(selected && !m_catalog.root().isEmpty());

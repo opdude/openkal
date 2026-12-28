@@ -8,6 +8,7 @@ qt_standard_project_setup()
 add_library(openkal_content_editor STATIC
   Catalog.cpp JsonEditor.cpp JsonEditor.h MapView.cpp MapView.h
   PlacementPreview.cpp PlacementPreview.h ContentAudit.cpp QuestEditor.cpp QuestEditor.h
+  ImportDialog.cpp ImportDialog.h OriginalFiles.cpp OriginalFiles.h
   ${CMAKE_SOURCE_DIR}/client/src/monster/MonsterCatalog.cpp
   ${CMAKE_SOURCE_DIR}/client/src/world/NpcCatalog.cpp
   ${CMAKE_SOURCE_DIR}/client/src/ui/MinimapAreaName.cpp)

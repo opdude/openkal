@@ -2181,11 +2181,15 @@ tools/content_editor/ContentAudit.h
 tools/content_editor/ContentEditorTest.cpp
 tools/content_editor/ContentWindow.cpp
 tools/content_editor/ContentWindow.h
+tools/content_editor/ImportDialog.cpp
+tools/content_editor/ImportDialog.h
 tools/content_editor/JsonEditor.cpp
 tools/content_editor/JsonEditor.h
 tools/content_editor/Main.cpp
 tools/content_editor/MapView.cpp
 tools/content_editor/MapView.h
+tools/content_editor/OriginalFiles.cpp
+tools/content_editor/OriginalFiles.h
 tools/content_editor/PlacementPreview.cpp
 tools/content_editor/PlacementPreview.h
 tools/content_editor/QuestEditor.cpp

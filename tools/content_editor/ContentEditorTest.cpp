@@ -11,6 +11,7 @@
 #include "fixture_util.h"
 #include "Catalog.h"
 #include "ContentWindow.h"
+#include "OriginalFiles.h"
 #include "JsonEditor.h"
 #include "MapView.h"
 #include "PatchExport.h"
@@ -28,6 +29,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
 #include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -1006,6 +1008,71 @@ namespace {
         expect(focused_on(1, {16420, 16430}),
                "switch to the NPC's dungeon and zoom to its position");
     }
+
+    bool write_icon(const QString& path, QRgb colour, int size = 32) {
+        QImage image(size, size, QImage::Format_RGB32);
+        image.fill(colour);
+        return QDir().mkpath(QFileInfo(path).absolutePath()) && image.save(path, "BMP");
+    }
+
+    void test_original_files(const QString& game, const QString& original) {
+        const auto source = original + "/Data";
+        const auto item = QJsonDocument::fromJson(
+                              R"({"index":22,"name":"Bow","image":"Wea011","action":[1,1],
+                                  "class":["weapon","bow"],"limit":{"class":"archer","level":1}})")
+                              .object();
+        expect(write_icon(game + "/HyperText/Wea011.bmp", 0xff102030) &&
+                   write_icon(source + "/hypertext/wea011.bmp", 0xff405060) &&
+                   write_icon(source + "/hypertext/Ice Bow.bmp", 0xff708090) &&
+                   write_icon(source + "/hypertext/window.bmp", 0xff708090, 256),
+               "write icons");
+        expect(write(game + "/Item/Weapon/PB_S1_01.gb", "own") &&
+                   write(game + "/Item/Weapon/Tex/shared.GTX", "own texture") &&
+                   write(source + "/Item/Weapon/PB_s1_01.gb",
+                         QByteArray("x\0bow4.dds\0shared.dds\0lost.dds\0", 32)) &&
+                   write(source + "/Item/Weapon/PB_s1_01_t.gb", "extra") &&
+                   write(source + "/Item/Weapon/PS_s1_01.gb", "sword") &&
+                   write(source + "/Item/Weapon/Tex/Bow4.gtx", "bow texture") &&
+                   write(source + "/Item/Weapon/Tex/shared.gtx", "other texture"),
+               "write models");
+
+        const auto data = find_client_data(original);
+        expect(QFileInfo(data) == QFileInfo(source), "find the data folder of another client");
+        expect(find_client_data(source) == source, "accept the data folder itself");
+        expect(find_client_data(game + "/Item").isEmpty(), "reject an unrelated folder");
+        expect(item_icons(data).size() == 2, "list only pictures with the size of an item icon");
+        const auto family = model_family(item);
+        expect(family && models(data, *family).size() == 1,
+               "list only models for the item's class");
+
+        const auto icon = source + "/hypertext/wea011.bmp";
+        const auto model = source + "/Item/Weapon/PB_s1_01.gb";
+        const auto first = import_art(item, game, icon, model);
+        expect(first.error.isEmpty(), "import art from another client");
+        expect(first.item.value("image") == QJsonValue("wea011_2") &&
+                   first.item.value("action").toArray() == QJsonArray{1, 2},
+               "use new names when the game has different files");
+        expect(read(game + "/Item/Weapon/PB_S1_01.gb") == "own" &&
+                   read(game + "/Item/Weapon/Tex/shared.GTX") == "own texture",
+               "leave the game's own files unchanged");
+        expect(read(game + "/Item/Weapon/PB_s1_02.gb") == read(model) &&
+                   read(game + "/Item/Weapon/PB_s1_02_t.gb") == "extra" &&
+                   read(game + "/Item/Weapon/Tex/Bow4.gtx") == "bow texture",
+               "copy the model, its companion and its textures");
+        expect(first.notes.size() == 2, "report a missing and a kept texture");
+
+        const auto files = QDir(game + "/Item/Weapon").entryList(QDir::Files);
+        const auto again = import_art(item, game, icon, model);
+        expect(again.item == first.item &&
+                   QDir(game + "/Item/Weapon").entryList(QDir::Files) == files,
+               "reuse files that were already imported");
+        expect(!import_art(item, game, icon, source + "/Item/Weapon/PS_s1_01.gb").error.isEmpty(),
+               "reject a model for another class");
+        const auto plain = import_art(item, game, source + "/hypertext/Ice Bow.bmp");
+        expect(plain.item.value("image") == QJsonValue("Ice Bow") &&
+                   plain.item.value("action") == item.value("action"),
+               "import only a picture");
+    }
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -1019,6 +1086,7 @@ int main(int argc, char** argv) {
         test_map(root, workspace.filePath("client"));
         test_quest_graph(workspace.filePath("quests"), workspace.filePath("quest-base"));
         test_content_audit(workspace.filePath("audit"), workspace.filePath("audit-base"));
+        test_original_files(workspace.filePath("game/data"), workspace.filePath("original"));
     }
     return openkal::test::g_failures == 0 ? 0 : 1;
 }
