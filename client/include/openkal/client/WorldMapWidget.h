@@ -93,7 +93,8 @@ namespace openkal::client {
         close_contains(float mouse_x, float mouse_y, float screen_w, float screen_h);
 
         /**
-         * Draws the 5x section-based world-map viewport and player direction marker.
+         * Draws the 5x section-based world-map viewport, or the whole floor plan of a
+         * dungeon, and the player direction marker.
          * @param ui Shared texture helpers.
          * @param engine UI renderer.
          * @param font FreeType face used for the close hint.

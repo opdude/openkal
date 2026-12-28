@@ -89,17 +89,6 @@ namespace openkal::client {
             return name;
         }
 
-        std::string find_dungeon_tile_name(WidgetTools& ui, const std::string& stem, int index) {
-            for (int variant = 0; variant < 2; ++variant) {
-                const std::string name = dungeon_tile_filename(stem, index, variant == 0);
-                const auto info = ui.tex_info(name);
-                if (info.handle() && info.width() >= 16 && info.height() >= 16) {
-                    return name;
-                }
-            }
-            return {};
-        }
-
         void draw_dungeon_tiles(WidgetTools& ui,
                                 const MinimapWidgetData& data,
                                 float inner_x,
@@ -132,7 +121,8 @@ namespace openkal::client {
             const float tile_wf = static_cast<float>(tile_w);
             const float tile_hf = static_cast<float>(tile_h);
             for (int index = 0; index < max_tiles; ++index) {
-                const std::string name = find_dungeon_tile_name(ui, data.mapname(), index);
+                const std::string name =
+                    MinimapWidget::dungeon_tile_name(ui, data.mapname(), index);
                 if (name.empty()) {
                     break;
                 }
@@ -231,6 +221,18 @@ namespace openkal::client {
         }
 
     }  // namespace
+
+    std::string
+    MinimapWidget::dungeon_tile_name(WidgetTools& ui, const std::string& stem, int index) {
+        for (const bool upper_ext : {true, false}) {
+            std::string name = dungeon_tile_filename(stem, index, upper_ext);
+            const auto info = ui.tex_info(name);
+            if (info.handle() && info.width() >= 16 && info.height() >= 16) {
+                return name;
+            }
+        }
+        return {};
+    }
 
     bool MinimapWidget::zoom_plus_rect(float panel_x,
                                        float panel_y,

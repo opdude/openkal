@@ -376,6 +376,16 @@ namespace openkal::client {
         }
 
         /**
+         * Finds the texture of one dungeon floor-plan tile.
+         * @param ui Shared texture helpers.
+         * @param stem Dungeon map name.
+         * @param index Tile index, left to right and then down.
+         * @return Texture name, or empty when the client has no such tile.
+         */
+        [[nodiscard]] static std::string
+        dungeon_tile_name(WidgetTools& ui, const std::string& stem, int index);
+
+        /**
          * Atlas rectangle of dungeon GTX tile `index` packed left-to-right
          * (`extended minimap initialization`).
          * @param index Sequential tile index (000, 001, …).

@@ -181,6 +181,58 @@ namespace openkal::client {
             }
             return progress;
         }
+
+        /** Draws the whole floor plan and moves the marker to the player; false without art. */
+        bool draw_dungeon_plan(WidgetTools& ui,
+                               float screen_w,
+                               float screen_h,
+                               const MinimapWidgetData& data,
+                               float& marker_x,
+                               float& marker_y) {
+            const int tile_w = std::max(1, data.tile_width());
+            const int tile_h = std::max(1, data.tile_height());
+            const float plan_w = static_cast<float>(std::max(1, data.size_x()));
+            const float plan_h = static_cast<float>(std::max(1, data.size_y()));
+            const float zoom = std::min(screen_w / plan_w, screen_h / plan_h);
+            const float left = (screen_w - plan_w * zoom) * 0.5f;
+            const float top = (screen_h - plan_h * zoom) * 0.5f;
+            const int count =
+                std::max(1, data.size_x() / tile_w) * std::max(1, data.size_y() / tile_h);
+            bool painted = false;
+            for (int index = 0; index < count; ++index) {
+                const std::string name =
+                    MinimapWidget::dungeon_tile_name(ui, data.mapname(), index);
+                if (name.empty()) {
+                    continue;
+                }
+                float l = 0.0f, t = 0.0f, r = 0.0f, b = 0.0f;
+                MinimapWidget::dungeon_tile_rect(index, tile_w, tile_h, data.size_x(), l, t, r, b);
+                ui.draw_tex_uv(name,
+                               left + l * zoom,
+                               top + t * zoom,
+                               (r - l) * zoom,
+                               (b - t) * zoom,
+                               0.0f,
+                               0.0f,
+                               1.0f,
+                               1.0f);
+                painted = true;
+            }
+            if (painted) {
+                marker_x = left + zoom * MinimapWidget::dungeon_atlas_x(data.world_x(),
+                                                                        data.origin_patch(),
+                                                                        data.origin_cell_x(),
+                                                                        data.map_left(),
+                                                                        data.correction());
+                marker_y = top + zoom * MinimapWidget::dungeon_atlas_y(data.world_z(),
+                                                                       data.origin_patch(),
+                                                                       data.origin_cell_y(),
+                                                                       data.map_bottom(),
+                                                                       data.correction(),
+                                                                       data.size_y());
+            }
+            return painted;
+        }
     }  // namespace
 
     void WorldMapWidget::marker_position(
@@ -213,11 +265,23 @@ namespace openkal::client {
         // The viewport uses the same minimap sections as the HUD, centred on the
         // player at 3x zoom. Only a few unresolved sections are loaded per frame.
         engine.draw_ui_rect(0.0f, 0.0f, screen_w, screen_h, 0.01f, 0.02f, 0.04f, 0.82f);
-        const TileLoadProgress load_progress =
-            draw_overworld_tiles(ui, screen_w, screen_h, data, tile_state);
-
-        const float marker_x = screen_w * 0.5f;
-        const float marker_y = screen_h * 0.5f;
+        float marker_x = screen_w * 0.5f;
+        float marker_y = screen_h * 0.5f;
+        TileLoadProgress load_progress;
+        if (!data.dungeon()) {
+            load_progress = draw_overworld_tiles(ui, screen_w, screen_h, data, tile_state);
+        } else if (!draw_dungeon_plan(ui, screen_w, screen_h, data, marker_x, marker_y) &&
+                   font.ready()) {
+            font.draw_centered(engine,
+                               marker_x,
+                               marker_y - 48.0f,
+                               "There is no map of this dungeon.",
+                               0.92f,
+                               0.86f,
+                               0.67f,
+                               0.7f,
+                               1.0f);
+        }
         const float marker_size = std::clamp(std::min(screen_w, screen_h) * 0.035f, 16.0f, 32.0f);
         const auto camera = ui.tex_info("camera.GTX");
         if (camera.handle()) {
