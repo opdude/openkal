@@ -110,6 +110,10 @@ int main() {
         << R"({"index":192,"name":"Test city scroll","class":["general","teleport"],"use":1,"stackable":1,"specialty":{"teleport":{"loc":0}}})";
     std::ofstream(config.items_dir + "/193.json")
         << R"({"index":193,"name":"Invalid destination","class":["general","teleport"],"use":1,"stackable":1,"specialty":{"teleport":{"loc":99}}})";
+    std::ofstream(config.items_dir + "/194.json")
+        << R"({"index":194,"name":"Position scroll","class":["general","teleport"],"use":1,"stackable":1,"specialty":{"teleport":{"map":)"
+        << destination.map << ",\"x\":" << destination.x << ",\"y\":" << destination.y
+        << ",\"z\":" << destination.z << "}}}";
     auto store = server::create_data_store(server::StoreBackend::Sqlite);
     expect(store && store->open(config.save_dir), "open scroll persistence");
     server::CharacterRecord hero;
@@ -128,7 +132,7 @@ int main() {
         server::ItemRecord item;
         item.iid = iid;
         item.character_id = hero.id;
-        item.index = iid == 102 ? 193 : 192;
+        item.index = iid == 102 ? 193 : iid == 101 ? 194 : 192;
         item.count = iid == 100 ? 2 : 1;
         item.character_bound = iid == 100;
         expect(store->insert_item(item), "seed independent bound and ordinary scroll instances");

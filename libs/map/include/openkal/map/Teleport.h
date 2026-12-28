@@ -46,6 +46,9 @@ namespace openkal::map {
     inline constexpr std::size_t kTeleportLocCount =
         sizeof(kTeleportLocs) / sizeof(kTeleportLocs[0]);
 
+    /** Marks a scroll that carries its own position instead of a kTeleportLocs index. */
+    inline constexpr int kPositionTeleportLoc = 255;
+
     /** Returns the teleport location at index, or nullptr if out of range.
      * @param index Zero-based table index.
      * @return Pointer to the entry, or nullptr.

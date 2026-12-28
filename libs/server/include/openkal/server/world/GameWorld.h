@@ -11,6 +11,7 @@
 #pragma once
 
 #include "openkal/map/MapCatalog.h"
+#include "openkal/map/Teleport.h"
 #include "openkal/map/WorldGrid.h"
 #include "openkal/protocol/MonsterRace.h"
 #include "openkal/protocol/Riding.h"
@@ -223,6 +224,9 @@ namespace openkal::server {
 
         /** City teleport table index from specialty.teleport, or -1. */
         int teleport_loc = -1;
+
+        /** Destination used when teleport_loc is map::kPositionTeleportLoc. */
+        map::TeleportLoc teleport_position;
 
         /** Shared refresh-item cooldown in milliseconds (item definition cooltime). */
         int cooltime_ms = 0;

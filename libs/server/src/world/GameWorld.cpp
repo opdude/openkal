@@ -887,6 +887,14 @@ namespace openkal::server {
                 const platform::Json& teleport = specialty.at("teleport");
                 if (teleport.is_object()) {
                     def.teleport_loc = teleport.at("loc").as_int(-1);
+                    if (teleport.at("x").is_number() && teleport.at("y").is_number()) {
+                        def.teleport_loc = map::kPositionTeleportLoc;
+                        def.teleport_position = {teleport.at("map").as_int(0),
+                                                 teleport.at("x").as_int(0),
+                                                 teleport.at("y").as_int(0),
+                                                 teleport.at("z").as_int(0),
+                                                 ""};
+                    }
                 }
                 const platform::Json& refresh = specialty.at("refresh");
                 if (refresh.is_object()) {

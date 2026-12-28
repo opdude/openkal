@@ -298,6 +298,29 @@ def list_to_value(vals: List[Any]) -> Any:
     return vals
 
 
+# Towns the client numbers beyond kTeleportLocs, as map, x, y, z.
+TOWN_POSITIONS = {
+    7: (0, 360888, 187186, 42140),  # Cheonji-Yun
+    8: (0, 359621, 233760, 28718),  # Hondel
+    9: (0, 342260, 217640, 22783),  # Resting place of Dead person
+}
+
+# Tower maps by the 8192-unit cell their scrolls point into.
+TOWER_MAPS = {(8, 2): 25, (10, 2): 32, (12, 2): 33, (8, 0): 34, (14, 0): 37, (16, 2): 48}
+
+
+def teleport_destination(args: List[Any]) -> Dict[str, Any]:
+    """Convert (teleport map party town) or (teleport x kind y) for kinds 2 and up."""
+    if len(args) < 3:
+        return {"map": args[0], "loc": args[1]}
+    first, kind, last = args[:3]
+    if kind >= 2:
+        return {"map": TOWER_MAPS.get((first // 8192, last // 8192), 0), "x": first, "y": last}
+    if last in TOWN_POSITIONS:
+        return dict(zip(("map", "x", "y", "z"), TOWN_POSITIONS[last]))
+    return {"map": 0, "loc": last}
+
+
 def specialty_to_object(entries: List[Any]) -> Dict[str, Any]:
     """(specialty (aspeed 700) (Attack 3 10) (hit 15)) → object."""
     out: Dict[str, Any] = {}
@@ -318,7 +341,7 @@ def specialty_to_object(entries: List[Any]) -> Dict[str, Any]:
             # (refresh hp 100) / (refresh mp 50)
             out[k] = {"stat": rest[0], "amount": rest[1]}
         elif k == "teleport" and len(rest) >= 2:
-            out[k] = {"map": rest[0], "loc": rest[1]}
+            out[k] = teleport_destination(rest)
         else:
             out[k] = list_to_value(rest)
     return out

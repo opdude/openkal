@@ -6415,15 +6415,18 @@ namespace openkal::server {
                 return redeem_honor_coupon(store, c, *slot, def->honor_reward_points);
             }
             if (def->teleport_loc >= 0) {
+                const bool position = def->teleport_loc == map::kPositionTeleportLoc;
                 const auto* destination =
-                    map::teleport_loc(static_cast<std::size_t>(def->teleport_loc));
+                    position ? &def->teleport_position
+                             : map::teleport_loc(static_cast<std::size_t>(def->teleport_loc));
                 if (is_assassin(c)) {
                     send_system_chat(c, "You cannot teleport while wearing the Assassin Mask.");
                     return false;
                 }
-                if (!destination || destination->map != 0 || c.cur_hp <= 0 || c.tele_pending ||
-                    c.castle_side != CastleWarSide::None || c.castle_return_pending ||
-                    triangular_participant(c) || c.triangular_returning ||
+                if (!destination || (!position && destination->map != 0) || c.cur_hp <= 0 ||
+                    c.tele_pending || c.castle_side != CastleWarSide::None ||
+                    c.castle_return_pending || triangular_participant(c) ||
+                    c.triangular_returning ||
                     (g_triangular_battle &&
                      g_triangular_battle->rules().contains(
                          {destination->map, destination->x, destination->y, 0})) ||

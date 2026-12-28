@@ -574,8 +574,8 @@ namespace openkal::client {
         }
 
         /**
-         * @return Zero-based city teleport table index, or -1 if this is not a
-         *         teleport scroll.
+         * @return Zero-based city teleport table index, map::kPositionTeleportLoc for a
+         *         scroll with its own position, or -1 if this is not a teleport scroll.
          */
         [[nodiscard]] int teleport_loc() const {
             return m_teleport_loc;

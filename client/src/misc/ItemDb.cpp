@@ -10,6 +10,7 @@
 
 #include "openkal/client/ItemDb.h"
 
+#include "openkal/map/Teleport.h"
 #include "openkal/platform/File.h"
 #include "openkal/platform/Json.h"
 #include "openkal/platform/Log.h"
@@ -250,7 +251,10 @@ namespace openkal::client {
 
                 const platform::Json& teleport = specialty.at("teleport");
                 if (teleport.is_object()) {
-                    def.set_teleport_loc(teleport.at("loc").as_int(-1));
+                    const bool position =
+                        teleport.at("x").is_number() && teleport.at("y").is_number();
+                    def.set_teleport_loc(position ? map::kPositionTeleportLoc
+                                                  : teleport.at("loc").as_int(-1));
                 }
                 const platform::Json& refresh = specialty.at("refresh");
                 if (refresh.is_object()) {
