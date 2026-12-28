@@ -158,6 +158,19 @@ namespace openkal::content_editor {
         resize(1540, 900);
     }
 
+    namespace {
+        /**
+         * Asks for a folder. The Windows dialog can change the current folder, which the
+         * profile's relative game paths depend on, so it is put back afterwards.
+         */
+        QString choose_directory(QWidget* parent, const QString& title, const QString& start) {
+            const auto current = QDir::currentPath();
+            const auto folder = QFileDialog::getExistingDirectory(parent, title, start);
+            QDir::setCurrent(current);
+            return folder;
+        }
+    }  // namespace
+
     QString ContentWindow::read_profile(Workspace& workspace,
                                         const QString& path,
                                         const QString& config_override) {
@@ -508,8 +521,8 @@ namespace openkal::content_editor {
         if (!confirm_leave()) {
             return;
         }
-        const auto path = QFileDialog::getExistingDirectory(
-            this, "Open loose configuration directory", m_workspace.config);
+        const auto path =
+            choose_directory(this, "Open loose configuration directory", m_workspace.config);
         if (!path.isEmpty()) {
             m_workspace.config = existing_config(path);
             m_workspace.archived_config.clear();
@@ -518,10 +531,9 @@ namespace openkal::content_editor {
     }
 
     void ContentWindow::open_assets() {
-        const auto path =
-            QFileDialog::getExistingDirectory(this,
-                                              "Open directory containing data and map",
-                                              QFileInfo(m_workspace.data).absolutePath());
+        const auto path = choose_directory(this,
+                                           "Open directory containing data and map",
+                                           QFileInfo(m_workspace.data).absolutePath());
         if (path.isEmpty()) {
             return;
         }
@@ -539,8 +551,10 @@ namespace openkal::content_editor {
     }
 
     void ContentWindow::open_profile() {
+        const auto current = QDir::currentPath();
         const auto path = QFileDialog::getOpenFileName(
             this, "Open OpenKal profile", {}, "OpenKal profiles (*.profile)");
+        QDir::setCurrent(current);
         if (path.isEmpty() || !confirm_leave()) {
             return;
         }
@@ -799,11 +813,12 @@ namespace openkal::content_editor {
             return;
         }
         if (!QFileInfo(m_workspace.data).isDir()) {
-            error("The game's data folder was not found.");
+            error("The editor cannot find its own game files.\nClose it and open it again with "
+                  "\"Edit monsters, items and quests\" in the game's main folder.");
             return;
         }
         QSettings settings("OpenKal", "ContentEditor");
-        const auto folder = QFileDialog::getExistingDirectory(
+        const auto folder = choose_directory(
             this, "Choose the original game's folder", settings.value("original_game").toString());
         if (folder.isEmpty()) {
             return;

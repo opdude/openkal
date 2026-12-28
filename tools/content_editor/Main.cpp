@@ -25,6 +25,21 @@ namespace {
         const auto nested = directory.absoluteFilePath("config");
         return QFileInfo(nested).isDir() ? nested : directory.absolutePath();
     }
+
+    /** Makes a packaged game's folder current when the editor is opened from its subfolder. */
+    QString enter_packaged_game() {
+        QDir folder(QCoreApplication::applicationDirPath());
+        for (int level = 0; level < 2; ++level) {
+            if (folder.exists("openkal.profile") && folder.exists("openkal/config") &&
+                QDir::setCurrent(folder.absolutePath())) {
+                return "openkal.profile";
+            }
+            if (!folder.cdUp()) {
+                break;
+            }
+        }
+        return {};
+    }
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -61,9 +76,12 @@ int main(int argc, char** argv) {
     if (arguments.size() > 1 || (!arguments.isEmpty() && options.isSet(profile))) {
         options.showHelp(1);
     }
-    const auto profile_path = options.isSet(profile)
-                                  ? options.value(profile)
-                                  : arguments.value(0, qEnvironmentVariable("OPENKAL_PROFILE"));
+    auto profile_path = options.isSet(profile)
+                            ? options.value(profile)
+                            : arguments.value(0, qEnvironmentVariable("OPENKAL_PROFILE"));
+    if (profile_path.isEmpty() && !options.isSet(config) && !options.isSet(client)) {
+        profile_path = enter_packaged_game();
+    }
     const auto explicit_config = config_directory(options.value(config));
     const auto override_config =
         explicit_config.isEmpty() && profile_path.isEmpty() && workspace.external_config.isEmpty()
