@@ -179,7 +179,12 @@ def extract_caption(forms: List[Any]) -> str:
     return "Talk"
 
 
-def convert_link(form: List[Any]) -> Optional[Dict[str, Any]]:
+# The server only accepts these statue dialogs, numbered in this order. Some scripts
+# carry other numbers (557 says 100, 809 says 1), so the dialog decides, not the script.
+REVIVAL_DIALOGS = (168, 169, 170, 171, 172, 182, 187, 202, 203, 204, 258, 557, 809)
+
+
+def convert_link(form: List[Any], html_id: int = 0) -> Optional[Dict[str, Any]]:
     # (link close (text "..."))
     # (link (text "...") (param send quest 1 2))
     # (link quest (text "...") (param 1 2)) — uncommon
@@ -211,6 +216,9 @@ def convert_link(form: List[Any]) -> Optional[Dict[str, Any]]:
                     target = re.fullmatch(r"s?(\d+)(?:\.dat)?", str(args[load_index + 1]))
                     if target:
                         kind = str(int(target.group(1)))
+            elif "savedrevivalpt" in args:
+                if html_id in REVIVAL_DIALOGS:
+                    kind = f"npc.save_revival:{REVIVAL_DIALOGS.index(html_id)}"
             elif "quest" in args:
                 qi = args.index("quest")
                 nums = [int(x) for x in args[qi + 1 :] if isinstance(x, int)]
@@ -243,7 +251,7 @@ def convert_frame(frame: List[Any], html_id: int, caption: str) -> Dict[str, Any
             else:
                 lines.append("")
         elif part[0] == "link":
-            link = convert_link(part)
+            link = convert_link(part, html_id)
             if link:
                 links.append(link)
     return {"id": html_id, "caption": caption, "lines": lines, "links": links}

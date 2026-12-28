@@ -29,6 +29,14 @@ class DialogConversionTests(unittest.TestCase):
             {'type': 'quest', 'text': 'Accept', 'quest': [8, 3]},
         )
 
+    def test_statue_reply_saves_the_revival_point(self):
+        for html_id, script_number, point in ((168, 0, 0), (258, 10, 10), (809, 1, 12)):
+            link = ['link', ['text', 'Save'], ['param', 'send', 'savedrevivalpt', script_number]]
+            self.assertEqual(
+                convert_link(link, html_id),
+                {'type': f'npc.save_revival:{point}', 'text': 'Save'},
+            )
+
     def test_trailing_nul_does_not_hide_a_text_script(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 's900023.dat'
