@@ -68,11 +68,12 @@ namespace openkal::terrain {
             const auto model = resolve_model(root, map.stem(), name);
             GbModel cpu;
             if (!load_gb(model, cpu)) {
-                return false;
+                // Shipped maps such as d_tower_01 contain regions with no geometry at all.
+                return region && cpu.parsed;
             }
             if (region) {
                 if (cpu.cls_tris.empty() && cpu.meshes.empty()) {
-                    return false;
+                    return true;
                 }
                 m_floor.add_prop(model, transform, cell_x, cell_y);
                 m_floor.add_blocker(model, transform, cell_x, cell_y);

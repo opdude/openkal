@@ -97,6 +97,16 @@ int main() {
                modern.meshes[0].normals[0] == std::array<float, 3>{0, 1, 0},
            "version 12 retains material exponent and normals");
 
+    // Dungeon maps ship empty regions as a header with every count at zero.
+    std::vector<std::uint8_t> empty(165, 0);
+    empty[0] = 12;
+    expect(openkal::test::write_bytes(path, empty), "write owned empty region");
+    terrain::GbModel nothing;
+    expect(!terrain::load_gb(path, nothing) && nothing.parsed, "empty model is read completely");
+    empty.resize(40);
+    expect(openkal::test::write_bytes(path, empty), "write owned truncated region");
+    expect(!terrain::load_gb(path, nothing) && !nothing.parsed, "truncated model is not");
+
     terrain::GbMeshCpu mesh;
     mesh.normals = {{{1, 1, 0}}};
     std::array<float, 16> transform{2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 3, 0, 50, 70, 90, 1};

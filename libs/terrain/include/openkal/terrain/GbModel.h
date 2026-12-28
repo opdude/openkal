@@ -233,6 +233,8 @@ namespace openkal::terrain {
 
     /** Parsed GB model data. */
     struct GbModel {
+        /** True once the whole file was read, even when it holds no content. */
+        bool parsed = false;
         /** Source file path. */
         std::string path;
 

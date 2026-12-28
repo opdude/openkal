@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 namespace openkal::terrain {
     namespace {
@@ -457,7 +458,8 @@ namespace openkal::terrain {
                 }
                 return load_gtx_rgba(path, out);
             };
-            const auto entries = platform::list_directory(dir);
+            // Listing is slow in folders with thousands of textures, so only do it on a miss.
+            std::optional<std::vector<std::string>> entries;
             std::string want = stem;
             for (char& c : want) {
                 c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -467,8 +469,11 @@ namespace openkal::terrain {
                 if (platform::file_exists(path) && load(path, ext)) {
                     return true;
                 }
+                if (!entries) {
+                    entries = platform::list_directory(dir);
+                }
                 // Keep legacy format precedence even for mixed-case filenames.
-                for (const auto& ent : entries) {
+                for (const auto& ent : *entries) {
                     std::string e = ent;
                     for (char& c : e) {
                         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -1054,6 +1059,7 @@ namespace openkal::terrain {
             GbSkin::apply_embedded_idle(out);
         }
 
+        out.parsed = true;
         return !out.materials.empty() || !out.meshes.empty() || !out.bones.empty() ||
                !out.anims.empty() || !out.cls_tris.empty();
     }
